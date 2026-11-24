@@ -40,6 +40,12 @@ public class NonOpenSongSQLiteHelper extends SQLiteOpenHelper {
         return dbFile.getAbsolutePath();
     }
 
+    // Name of this device's copy of the database inside the synchronised Settings folder
+    private String getUserDBFilename() {
+        return mainActivityInterface.getStorageAccess()
+                .deviceSpecificFilename(SQLite.NON_OS_DATABASE_NAME);
+    }
+
     public NonOpenSongSQLiteHelper(Context c) {
         super(c, getDatabasePath(c), null, DATABASE_VERSION);
         this.mainActivityInterface = (MainActivityInterface) c;
@@ -59,8 +65,10 @@ public class NonOpenSongSQLiteHelper extends SQLiteOpenHelper {
         appDBFile = mainActivityInterface.getStorageAccess().getAppSpecificFile("Database","",SQLite.NON_OS_DATABASE_NAME);
 
         appDB = Uri.fromFile(appDBFile);
+        // The copy kept in the synchronised Settings folder is per device so two devices
+        // never write to the same database file (and create sync conflict copies)
         userDB = mainActivityInterface.getStorageAccess().getUriForItem(
-                "Settings", "", SQLite.NON_OS_DATABASE_NAME);
+                "Settings", "", getUserDBFilename());
 
         // If the userDB uri doesn't exist, copy the appDB now it is ready
         try {
@@ -87,11 +95,11 @@ public class NonOpenSongSQLiteHelper extends SQLiteOpenHelper {
             copied = mainActivityInterface.getStorageAccess().copyFile(inputStream,outputStream);
             mainActivityInterface.getStorageAccess().updateFileActivityLog(TAG+" importDatabase copyFile from "+userDB+" to "+appDB+": "+copied);
         } else if (mainActivityInterface.getStorageAccess().uriTreeValid(userDB)){
-            mainActivityInterface.getStorageAccess().updateFileActivityLog(TAG+" importDatabse Create Settings/"+SQLite.NON_OS_DATABASE_NAME+" deleteOld=false");
+            mainActivityInterface.getStorageAccess().updateFileActivityLog(TAG+" importDatabse Create Settings/"+getUserDBFilename()+" deleteOld=false");
             mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(false, userDB,null,"Settings","",
-                    SQLite.NON_OS_DATABASE_NAME);
+                    getUserDBFilename());
             copied = copyUserDatabase();
-            mainActivityInterface.getStorageAccess().updateFileActivityLog(TAG+": Create new "+SQLite.NON_OS_DATABASE_NAME+" at OpenSong/Settings/ and copy to appCache - success: "+copied);
+            mainActivityInterface.getStorageAccess().updateFileActivityLog(TAG+": Create new "+getUserDBFilename()+" at OpenSong/Settings/ and copy to appCache - success: "+copied);
         }
 
         // Check we have the columns we need (match to the latest version)!
@@ -279,7 +287,7 @@ public class NonOpenSongSQLiteHelper extends SQLiteOpenHelper {
 
             // Make sure the userDB file exists if it isn't there - may not have been used before
             if (!mainActivityInterface.getStorageAccess().uriExists(userDB)) {
-                mainActivityInterface.getStorageAccess().makeSureFileIsRegistered("Settings","",SQLite.NON_OS_DATABASE_NAME,false);
+                mainActivityInterface.getStorageAccess().makeSureFileIsRegistered("Settings","",getUserDBFilename(),false);
             }
 
             // Get an output stream for the userDB to copy into
@@ -491,7 +499,8 @@ public class NonOpenSongSQLiteHelper extends SQLiteOpenHelper {
         }
         // Get the date to append to the backup file
         String date = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
-        String backupFileName = SQLite.NON_OS_DATABASE_NAME.replace(".db","_backup_"+date+".db");
+        String backupFileName = mainActivityInterface.getStorageAccess().deviceSpecificFilename(
+                SQLite.NON_OS_DATABASE_NAME.replace(".db","_backup_"+date+".db"));
         Uri backupUri = mainActivityInterface.getStorageAccess().getUriForItem("Backups","",backupFileName);
         mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(true,backupUri,null,"Backups","",backupFileName);
         InputStream inputStream = mainActivityInterface.getStorageAccess().getInputStream(appDB);
@@ -508,7 +517,8 @@ public class NonOpenSongSQLiteHelper extends SQLiteOpenHelper {
     }
     public void importDatabaseBackup() {
         String returnlog;
-        String temp_backup_filename = "persistent_temp_backup.db";
+        String temp_backup_filename = mainActivityInterface.getStorageAccess()
+                .deviceSpecificFilename("persistent_temp_backup.db");
         // The app has already copied the appDB to the userDB before this step - our backup plan in case of issue!
         // Copy this file into the Settings folder
         InputStream inputStream = mainActivityInterface.getStorageAccess().getInputStream(appDB);

@@ -72,11 +72,12 @@ public class StorageAccess {
     private boolean fileWriteLog, fileViewLog;
     public final String appFolder = "OpenSong";
     private final String TAG = "StorageAccess";
-    private final String[] rootFolders = {"Backgrounds", "Drummer", "Export", "Fonts", "Highlighter", "Images", "Media",
-            "Multitrack", "Notes", "OpenSong Scripture", "Pads", "Profiles", "Received", "Scripture",
-            "Sets", "Settings", "Slides", "Songs", "Variations", "Backups", "Import"};
-    private final String[] cacheFolders = {"Backgrounds/_cache", "Images/_cache", "Notes/_cache",
-            "OpenSong Scripture/_cache", "Scripture/_cache", "Slides/_cache", "Variations/_cache"};
+    // Only the folders the app actually uses are created on startup.
+    // Legacy folders (Drummer, Multitrack, Scripture, OpenSong Scripture, Notes, Slides) were
+    // dropped together with their features.  Anything else is created on demand if needed.
+    private final String[] rootFolders = {"Backgrounds", "Export", "Fonts", "Highlighter", "Images", "Media",
+            "Pads", "Profiles", "Received", "Sets", "Settings", "Songs", "Variations", "Backups", "Import"};
+    private final String[] cacheFolders = {"Backgrounds/_cache", "Images/_cache", "Variations/_cache"};
     private Uri uriTreeHome = null; // This is the home folder.  Set as required from preferences.
     private int updateCrashLogAttempts = 0;
     private DocumentFile uriTreeDF, songsDF;
@@ -719,6 +720,59 @@ public class StorageAccess {
         if (safe.isEmpty()) return "unnamed_song";
 
         return safe;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Device identity for synchronised storage
+    // The OpenSong folder is synchronised as a whole between devices (e.g. Syncthing).
+    // Content folders (Songs, Sets, Media, Profiles, ...) are shared, but some files only make
+    // sense for the device that wrote them (databases, logs, sync state, backups).
+    // Those files get this tag appended to their name so two devices never fight over the
+    // same file and create conflict copies.
+    // ---------------------------------------------------------------------------------------
+    private String deviceSyncId = null;
+
+    /** Short, stable, filesystem-safe id for this device (e.g. "1a2b3c4d"). */
+    public String getDeviceSyncId() {
+        if (deviceSyncId == null) {
+            String source = null;
+            try {
+                source = android.provider.Settings.Secure.getString(
+                        c.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+            } catch (Exception e) {
+                Log.d(TAG, "Unable to read ANDROID_ID");
+            }
+            if (source == null || source.isEmpty()) {
+                source = Build.MODEL + "|" + Build.DEVICE + "|" + Build.FINGERPRINT;
+            }
+            deviceSyncId = String.format(Locale.US, "%08x", source.hashCode());
+        }
+        return deviceSyncId;
+    }
+
+    /** Readable + unique tag for this device (e.g. "SMT870-1a2b3c4d"). */
+    public String getDeviceTag() {
+        String model = Build.MODEL == null ? "" : Build.MODEL.replaceAll("[^A-Za-z0-9]", "");
+        if (model.length() > 12) {
+            model = model.substring(0, 12);
+        }
+        if (model.isEmpty()) {
+            model = "Device";
+        }
+        return model + "-" + getDeviceSyncId();
+    }
+
+    /** Inserts the device tag before the extension: "app.db" -> "app_SMT870-1a2b3c4d.db". */
+    public String deviceSpecificFilename(String filename) {
+        if (filename == null || filename.isEmpty()) {
+            return filename;
+        }
+        String tag = "_" + getDeviceTag();
+        int dot = filename.lastIndexOf('.');
+        if (dot > 0) {
+            return filename.substring(0, dot) + tag + filename.substring(dot);
+        }
+        return filename + tag;
     }
 
     public Uri fixLocalisedUri(String uriString) {
@@ -2510,11 +2564,13 @@ public class StorageAccess {
             if (settingsDir != null) {
                 try {
                     logText = logText.trim();
-                    Uri logUri = getUriForItem("Settings", "", "fileWriteActivity.txt");
+                    // The write log is device specific (shared storage is synchronised)
+                    String logFilename = deviceSpecificFilename("fileWriteActivity.txt");
+                    Uri logUri = getUriForItem("Settings", "", logFilename);
                     if (!uriExists(logUri)) {
                         creatingLogFile = true;
-                        makeSureFileIsRegistered("Settings","","fileWriteActivity.txt",true);
-                        logUri = getUriForItem("Settings", "", "fileWriteActivity.txt");
+                        makeSureFileIsRegistered("Settings","",logFilename,true);
+                        logUri = getUriForItem("Settings", "", logFilename);
                         creatingLogFile = false;
                     }
                     if (logUri != null) {
@@ -2540,7 +2596,7 @@ public class StorageAccess {
         if (songValue!=null && !songValue.isEmpty()) {
             try {
                 songValue = songValue.trim();
-                Uri removedUri = getUriForItem("Settings", "", "removedNonOpenSongSongs.csv");
+                Uri removedUri = getUriForItem("Settings", "", deviceSpecificFilename("removedNonOpenSongSongs.csv"));
                 if (removedUri != null) {
                     OutputStream outputStream;
                     outputStream = c.getContentResolver().openOutputStream(removedUri, "wa");
@@ -2597,10 +2653,11 @@ public class StorageAccess {
                         "\"" + c.getString(R.string.time_signature) + "\"";
 
                 String writeThis = logText;
-                Uri logUri = getUriForItem("Settings", "", "fileHistory.csv");
+                String viewLogFilename = deviceSpecificFilename("fileHistory.csv");
+                Uri logUri = getUriForItem("Settings", "", viewLogFilename);
                 if (!uriExists(logUri) || logUri==null) {
-                    makeSureFileIsRegistered("Settings","","fileHistory.csv",true);
-                    logUri = getUriForItem("Settings", "", "fileHistory.csv");
+                    makeSureFileIsRegistered("Settings","",viewLogFilename,true);
+                    logUri = getUriForItem("Settings", "", viewLogFilename);
                     writeThis = topline + "\n" + logText;
                 }
                 if (logUri != null) {
@@ -2818,7 +2875,7 @@ public class StorageAccess {
                 "=============================\n" +
                 crash + "\n\n";
             try {
-                writeFileFromString("Settings", "", "CrashLog.txt", crashContent, true);
+                writeFileFromString("Settings", "", deviceSpecificFilename("CrashLog.txt"), crashContent, true);
                 // Set the crashLogAttempts back to zero so we can
             } catch (Exception e) {
                 e.printStackTrace();
@@ -2829,7 +2886,7 @@ public class StorageAccess {
     }
 
     public Uri getCrashLogUri() {
-        String crashLogFilename = "CrashLog.txt";
+        String crashLogFilename = deviceSpecificFilename("CrashLog.txt");
         return getUriForItem("Settings","", crashLogFilename);
     }
     public boolean crashLogExists() {

@@ -484,10 +484,12 @@ public class ImportOSBFragment extends Fragment {
                                     file_uri = mainActivityInterface.getStorageAccess().getUriForItem("Highlighter", "", filename);
                                 } else if (ze.getName().equals(SQLite.NON_OS_DATABASE_NAME)) {
                                     // the file_uri is actually pointing to the app folder as we will save it there then SQL insert or replace in the existing DB
-                                    Uri final_file_uri = mainActivityInterface.getStorageAccess().getUriForItem("Settings", "", SQLite.NON_OS_DATABASE_NAME);
-                                    stringBuilder.append("\n").append(TAG).append(" Create Settings/").append(SQLite.NON_OS_DATABASE_NAME);
+                                    String settingsDBName = mainActivityInterface.getStorageAccess()
+                                            .deviceSpecificFilename(SQLite.NON_OS_DATABASE_NAME);
+                                    Uri final_file_uri = mainActivityInterface.getStorageAccess().getUriForItem("Settings", "", settingsDBName);
+                                    stringBuilder.append("\n").append(TAG).append(" Create Settings/").append(settingsDBName);
                                     mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(
-                                            false, final_file_uri, null, "Settings", "", SQLite.NON_OS_DATABASE_NAME);
+                                            false, final_file_uri, null, "Settings", "", settingsDBName);
                                 } else {
                                     int lastSlash = ze.getName().lastIndexOf('/');
                                     filename = (lastSlash != -1) ? ze.getName().substring(lastSlash + 1) : ze.getName();

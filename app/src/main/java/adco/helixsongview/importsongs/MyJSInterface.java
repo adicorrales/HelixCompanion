@@ -38,11 +38,16 @@ public class MyJSInterface {
         MyJSInterface.c = c;
         mainActivityInterface = (MainActivityInterface) c;
         MyJSInterface.fragment = fragment;
-        saveFile = mainActivityInterface.getStorageAccess().getUriForItem("Received", "", "SongSelect.pdf");
-        saveFileTxt = mainActivityInterface.getStorageAccess().getUriForItem("Received", "", "SongSelect.txt");
+        // The Received folder is inside the synchronised storage, so use a per-device name
+        saveFile = mainActivityInterface.getStorageAccess().getUriForItem("Received", "",
+                mainActivityInterface.getStorageAccess().deviceSpecificFilename("SongSelect.pdf"));
+        saveFileTxt = mainActivityInterface.getStorageAccess().getUriForItem("Received", "",
+                mainActivityInterface.getStorageAccess().deviceSpecificFilename("SongSelect.txt"));
         mainActivityInterface.getStorageAccess().updateFileActivityLog(TAG+" MyJSInterface Create Received/SongSelect.pdf  deleteOld=true");
-        mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(false, saveFile, null, "Received", "", "SongSelect.pdf");
-        mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(false, saveFileTxt, null, "Received", "", "SongSelect.txt");
+        mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(false, saveFile, null, "Received", "",
+                mainActivityInterface.getStorageAccess().deviceSpecificFilename("SongSelect.pdf"));
+        mainActivityInterface.getStorageAccess().lollipopCreateFileForOutputStream(false, saveFileTxt, null, "Received", "",
+                mainActivityInterface.getStorageAccess().deviceSpecificFilename("SongSelect.txt"));
     }
 
     public static String getBase64StringFromBlobUrl(String blobUrl) {

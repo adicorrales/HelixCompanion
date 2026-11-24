@@ -56,8 +56,9 @@ public class OpenChordsAPI implements Callback<OpenChordsFolderObject> {
     @SuppressWarnings("FieldCanBeLocal")
     private final String getAppFolderTrigger = "opensongapp://openchords?folder=",
             openChordsApiBase = "https://openchords.net/api/v2/",
-            openChordsFolderBaseShareable = "https://openchords.net/?fld=",
-            songFolderUUIDsFile = "songFolderUUIDs.json";
+            openChordsFolderBaseShareable = "https://openchords.net/?fld=";
+    // Sync state files live in the synchronised Settings folder but are unique to each device
+    private final String songFolderUUIDsFile;
     private boolean receivedFolderLink = false, isOwner, isReadOnly, folderIsDifferentUuid;
     private String jwtToken;
     private final java.util.regex.Pattern UUID_REGEX =
@@ -66,7 +67,7 @@ public class OpenChordsAPI implements Callback<OpenChordsFolderObject> {
     // The retrofit, server and fragment declarations
     private RetrofitInterface retrofitInterface;
     private OpenChordsFragment openChordsFragment;
-    private final String conflictCheckFile = "conflictCheck.json";
+    private final String conflictCheckFile;
     private OpenChordsConflictCheck openChordsConflictCheck;
     private ArrayList<OpenChordsConflictObject> openChordsConflictObjects = new ArrayList<>();
     private OpenSongFolderObject openSongFolderObject;
@@ -111,6 +112,12 @@ public class OpenChordsAPI implements Callback<OpenChordsFolderObject> {
     public OpenChordsAPI(Context c) {
         mainActivityInterface = (MainActivityInterface) c;
         this.c = c;
+
+        // These records are per device, so they don't conflict when Settings is synchronised
+        songFolderUUIDsFile = mainActivityInterface.getStorageAccess()
+                .deviceSpecificFilename("songFolderUUIDs.json");
+        conflictCheckFile = mainActivityInterface.getStorageAccess()
+                .deviceSpecificFilename("conflictCheck.json");
 
         delayedQueryHandler = mainActivityInterface.getMainHandler();
 
@@ -2007,10 +2014,12 @@ public class OpenChordsAPI implements Callback<OpenChordsFolderObject> {
                 // Get the oldUri and move to the newUri (append the .ost file extension)
                 Uri uriOld = mainActivityInterface.getStorageAccess().getUriForItem("Songs",
                         mainActivityInterface.getOpenChordsAPI().getLocalFolderName(), openChordsCompareObject.getTitle());
-                Uri uriNew = mainActivityInterface.getStorageAccess().getUriForItem("Backups", "",
+                // Add device tag to avoid conflicts when syncing between devices
+                String backupFilename = mainActivityInterface.getStorageAccess().deviceSpecificFilename(
                         openChordsCompareObject.getTitle() + ".ost");
+                Uri uriNew = mainActivityInterface.getStorageAccess().getUriForItem("Backups", "", backupFilename);
                 mainActivityInterface.getStorageAccess().renameFileFromUri(uriOld, uriNew, "Backups",
-                        "", openChordsCompareObject.getTitle() + ".ost");
+                        "", backupFilename);
                 addNewConflictItemObject(c.getString(R.string.sync_local_song_deleted), openChordsCompareObject.getTitle(), nowTime);
                 // Remove from the database
                 mainActivityInterface.getSQLiteHelper().deleteSong(getLocalFolderName(), openChordsCompareObject.getTitle());
@@ -2099,10 +2108,12 @@ public class OpenChordsAPI implements Callback<OpenChordsFolderObject> {
                 }
                 Uri uriOld = mainActivityInterface.getStorageAccess().getUriForItem("Sets",
                         "", title);
-                Uri uriNew = mainActivityInterface.getStorageAccess().getUriForItem("Backups", "",
+                // Add device tag to avoid conflicts when syncing between devices
+                String backupFilename = mainActivityInterface.getStorageAccess().deviceSpecificFilename(
                         title + ".osts");
+                Uri uriNew = mainActivityInterface.getStorageAccess().getUriForItem("Backups", "", backupFilename);
                 mainActivityInterface.getStorageAccess().renameFileFromUri(uriOld, uriNew, "Backups",
-                        "", title + ".osts");
+                        "", backupFilename);
                 addNewConflictItemObject(c.getString(R.string.sync_local_set_deleted), title, nowTime);
             }
             updateConflictFile();

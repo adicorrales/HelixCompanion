@@ -149,7 +149,9 @@ public class BackupOSBFragment extends Fragment {
 
         SimpleDateFormat df = new SimpleDateFormat("yyyy_MM_dd", mainActivityInterface.getLocale());
         String formattedDate = df.format(cal.getTime());
-        return "OpenSongBackup_" + formattedDate + ".osb";
+        // Include the device tag so two synchronised devices don't create the same backup file
+        return mainActivityInterface.getStorageAccess().deviceSpecificFilename(
+                "OpenSongBackup_" + formattedDate + ".osb");
     }
 
     private void getCheckedFolders() {
@@ -223,7 +225,8 @@ public class BackupOSBFragment extends Fragment {
                 });
                 Log.d(TAG,"DB copied: "+mainActivityInterface.getNonOpenSongSQLiteHelper().
                         copyUserDatabase());
-                Uri uriDB = mainActivityInterface.getStorageAccess().getUriForItem("Settings","", SQLite.NON_OS_DATABASE_NAME);
+                Uri uriDB = mainActivityInterface.getStorageAccess().getUriForItem("Settings","",
+                        mainActivityInterface.getStorageAccess().deviceSpecificFilename(SQLite.NON_OS_DATABASE_NAME));
                 InputStream dbInputStream = mainActivityInterface.getStorageAccess().getInputStream(uriDB);
                 ze = new ZipEntry(SQLite.NON_OS_DATABASE_NAME);
                 try {

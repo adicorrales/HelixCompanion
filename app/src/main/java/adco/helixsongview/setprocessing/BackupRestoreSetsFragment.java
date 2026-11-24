@@ -253,7 +253,9 @@ public class BackupRestoreSetsFragment extends Fragment {
         // Do the main lifting in a new thread
         mainActivityInterface.getThreadPoolExecutor().execute(() -> {
             if (backupFilename.isEmpty()) {
-                backupFilename = "OpenSongSetBackup.osbs";
+                // Include the device tag so two synchronised devices don't create the same file
+                backupFilename = mainActivityInterface.getStorageAccess()
+                        .deviceSpecificFilename("OpenSongSetBackup.osbs");
             }
             if (!backupFilename.endsWith(".osbs")) {
                 backupFilename = backupFilename + ".osbs";

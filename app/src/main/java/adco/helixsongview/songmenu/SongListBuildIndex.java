@@ -484,8 +484,9 @@ public class SongListBuildIndex {
     }
     private void saveIndexLog() {
         if (logIndexing && logIndex!=null) {
-            mainActivityInterface.getStorageAccess().makeSureFileIsRegistered("Settings","","songIndexLog.txt",true);
-            mainActivityInterface.getStorageAccess().writeFileFromString("Settings","","songIndexLog.txt",logIndex.toString(),false);
+            String filename = mainActivityInterface.getStorageAccess().deviceSpecificFilename("songIndexLog.txt");
+            mainActivityInterface.getStorageAccess().makeSureFileIsRegistered("Settings","",filename,true);
+            mainActivityInterface.getStorageAccess().writeFileFromString("Settings","",filename,logIndex.toString(),false);
         }
         logIndex = new StringBuilder();
     }

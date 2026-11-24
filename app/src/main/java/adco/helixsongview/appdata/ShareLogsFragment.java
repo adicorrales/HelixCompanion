@@ -39,8 +39,9 @@ public class ShareLogsFragment extends Fragment {
     private MainActivityInterface mainActivityInterface;
     private SettingsShareLogsBinding myView;
     private String log_string="", website_string="";
-    private final String writeLog_string="fileWriteActivity.txt", viewLog_string="fileHistory.csv",
-            crashLog_string="CrashLog.txt", settings_string="Settings",song_list_string="songIndexLog.txt";
+    private String writeLog_string="", viewLog_string="",
+            crashLog_string="", song_list_string="";
+    private final String settings_string="Settings";
     private Uri writeLog, viewLog;
 
     @Override
@@ -66,6 +67,7 @@ public class ShareLogsFragment extends Fragment {
         myView.getRoot().setBackgroundColor(mainActivityInterface.getPalette().background);
 
         prepareStrings();
+        prepareFilenames();
 
         writeLog = mainActivityInterface.getStorageAccess().getUriForItem(settings_string, "", writeLog_string);
         viewLog = mainActivityInterface.getStorageAccess().getUriForItem(settings_string, "", viewLog_string);
@@ -81,6 +83,14 @@ public class ShareLogsFragment extends Fragment {
             log_string = getString(R.string.log);
             website_string = getString(R.string.website_logs);
         }
+    }
+
+    private void prepareFilenames() {
+        // Logs live in the synchronised Settings folder but are unique to each device
+        writeLog_string = mainActivityInterface.getStorageAccess().deviceSpecificFilename("fileWriteActivity.txt");
+        viewLog_string = mainActivityInterface.getStorageAccess().deviceSpecificFilename("fileHistory.csv");
+        crashLog_string = mainActivityInterface.getStorageAccess().deviceSpecificFilename("CrashLog.txt");
+        song_list_string = mainActivityInterface.getStorageAccess().deviceSpecificFilename("songIndexLog.txt");
     }
 
     private void prepareViews() {
