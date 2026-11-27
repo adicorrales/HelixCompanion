@@ -3448,6 +3448,14 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
     private volatile int lastSentMidiSongPos = -1;
 
     /**
+     * Monotonic epoch counter.  Every call to {@link #resetLastSentMidiSetIdx()}
+     * bumps it so that any task already enqueued on {@link #helixMidiExecutor}
+     * from a previous set context is silently discarded when it finally runs.
+     */
+    private final java.util.concurrent.atomic.AtomicLong helixMidiEpoch =
+            new java.util.concurrent.atomic.AtomicLong(0);
+
+    /**
      * Transport feedback entry point. TransportManager owns the logic (and the
      * deduplication of the two delivery paths); Song View keeps this method
      * because MidiInputReceiver routes every incoming CC through the
@@ -3460,8 +3468,15 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
 
     @Override
     public void resetLastSentMidiSetIdx() {
-        lastSentMidiSetIdx = -1;
-        lastSentMidiSongPos = -1;
+        // Bump the epoch synchronously so the very next
+        // sendHelixMidiSetAndSong() call captures the new value.
+        helixMidiEpoch.incrementAndGet();
+        // Reset the flags on the same serial executor that runs the send
+        // tasks, guaranteeing the reset is applied before any subsequent send.
+        helixMidiExecutor.execute(() -> {
+            lastSentMidiSetIdx = -1;
+            lastSentMidiSongPos = -1;
+        });
     }
 
     @Override
@@ -3475,12 +3490,20 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
         }
         final int channel = ch;
         final int targetSet = Math.max(0, Math.min(setIdx, 127));
+        final long epoch = helixMidiEpoch.get();
 
         helixMidiExecutor.execute(() -> {
-            lastSentMidiSetIdx = targetSet;
-            lastSentMidiSongPos = -1;
-            String msgSet = "MIDI" + channel + ":CC63:" + targetSet;
-            getMidi().sendMidiHexSequence(msgSet);
+            try {
+                if (epoch != helixMidiEpoch.get()) {
+                    return;
+                }
+                lastSentMidiSetIdx = targetSet;
+                lastSentMidiSongPos = -1;
+                String msgSet = "MIDI" + channel + ":CC63:" + targetSet;
+                getMidi().sendMidiHexSequence(msgSet);
+            } catch (Exception e) {
+                Log.e(TAG, "sendHelixSetMidi error set=" + targetSet, e);
+            }
         });
     }
 
@@ -3501,75 +3524,89 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
         String songMode = TransportManager.currentSongMode();
         String playMode = TransportManager.currentPlayMode();
 
+        // Capture the epoch *before* enqueueing.  If resetLastSentMidiSetIdx()
+        // is called between now and the moment this task actually runs, the
+        // epoch inside the executor will differ and the stale task is dropped.
+        final long epoch = helixMidiEpoch.get();
+
         helixMidiExecutor.execute(() -> {
-            if (lastSentMidiSetIdx == targetSet && lastSentMidiSongPos == targetSong) {
-                return;
-            }
-
-            String msgSet = "MIDI" + channel + ":CC63:" + targetSet;
-            String msgTargetSong = "MIDI" + channel + ":CC10:" + targetSong;
-            String msgPlay = "MIDI" + channel + ":CC51:127";
-
-            if (lastSentMidiSetIdx != targetSet) {
-                lastSentMidiSetIdx = targetSet;
-                lastSentMidiSongPos = 0;
-
-                // 1. Send CC63:# with playlist number ONLY (Helix automatically cues song 0)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    getMidi().sendMidi(getMidi().returnBytesFromHexText(msgSet));
+            try {
+                // Discard this task if the set was changed since it was enqueued.
+                if (epoch != helixMidiEpoch.get()) {
+                    return;
                 }
-                try { Thread.sleep(40); } catch (InterruptedException ignored) {}
 
-                if (songMode.equals("Cue")) {
-                    TransportManager.setWaitingForLoadConfirmation(true);
+                if (lastSentMidiSetIdx == targetSet && lastSentMidiSongPos == targetSong) {
+                    return;
+                }
+
+                String msgSet = "MIDI" + channel + ":CC63:" + targetSet;
+                String msgTargetSong = "MIDI" + channel + ":CC10:" + targetSong;
+                String msgPlay = "MIDI" + channel + ":CC51:127";
+
+                if (lastSentMidiSetIdx != targetSet) {
+                    lastSentMidiSetIdx = targetSet;
+                    lastSentMidiSongPos = 0;
+
+                    // 1. Send CC63:# with playlist number ONLY (Helix automatically cues song 0)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        getMidi().sendMidi(getMidi().returnBytesFromHexText(msgPlay));
+                        getMidi().sendMidi(getMidi().returnBytesFromHexText(msgSet));
                     }
-                    TransportManager.setState(false, 0, TransportManager.STATUS_ON_CUE);
-                } else {
-                    TransportManager.setWaitingForLoadConfirmation(false);
-                    if (playMode.equals("Play")) {
-                        // Skip selects and loads song 0 via CC63; Play mode then
-                        // starts it with CC51. Load mode must leave it loaded.
+                    try { Thread.sleep(40); } catch (InterruptedException ignored) {}
+
+                    if (songMode.equals("Cue")) {
+                        TransportManager.setWaitingForLoadConfirmation(true);
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             getMidi().sendMidi(getMidi().returnBytesFromHexText(msgPlay));
                         }
-                        TransportManager.setState(true, 2, TransportManager.STATUS_PLAYING);
+                        TransportManager.setState(false, 0, TransportManager.STATUS_ON_CUE);
                     } else {
-                        TransportManager.setState(false, 1, TransportManager.STATUS_LOADED);
-                    }
-                    // Only ask the app to show song 0 when this set change came from
-                    // outside the app. If the app initiated the load, that request is
-                    // already queued and this would reload song 0 first.
-                    if (!currentlyLoadingSongFromSet) {
-                        getMainHandler().post(() -> loadSongFromSet(0, false));
-                    }
-                }
-            } else {
-                // Same playlist
-                lastSentMidiSetIdx = targetSet;
-                lastSentMidiSongPos = targetSong;
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    getMidi().sendMidi(getMidi().returnBytesFromHexText(msgTargetSong));
-                }
-
-                if (songMode.equals("Skip")) {
-                    if (playMode.equals("Play")) {
-                        try { Thread.sleep(40); } catch (InterruptedException ignored) {}
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            getMidi().sendMidi(getMidi().returnBytesFromHexText(msgPlay));
+                        TransportManager.setWaitingForLoadConfirmation(false);
+                        if (playMode.equals("Play")) {
+                            // Skip selects and loads song 0 via CC63; Play mode then
+                            // starts it with CC51. Load mode must leave it loaded.
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                getMidi().sendMidi(getMidi().returnBytesFromHexText(msgPlay));
+                            }
+                            TransportManager.setState(true, 2, TransportManager.STATUS_PLAYING);
+                        } else {
+                            TransportManager.setState(false, 1, TransportManager.STATUS_LOADED);
                         }
-                        TransportManager.setState(true, 2, TransportManager.STATUS_PLAYING);
-                    } else {
-                        // CC10 in Skip mode loads the selected song. Do not send
-                        // CC51 here: in Load mode it is reserved for the user's
-                        // first Play press.
-                        TransportManager.setState(false, 1, TransportManager.STATUS_LOADED);
+                        // Only ask the app to show song 0 when this set change came from
+                        // outside the app. If the app initiated the load, that request is
+                        // already queued and this would reload song 0 first.
+                        if (!currentlyLoadingSongFromSet) {
+                            getMainHandler().post(() -> loadSongFromSet(0, false));
+                        }
                     }
                 } else {
-                    TransportManager.setState(false, 0, TransportManager.STATUS_ON_CUE);
+                    // Same playlist
+                    lastSentMidiSetIdx = targetSet;
+                    lastSentMidiSongPos = targetSong;
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        getMidi().sendMidi(getMidi().returnBytesFromHexText(msgTargetSong));
+                    }
+
+                    if (songMode.equals("Skip")) {
+                        if (playMode.equals("Play")) {
+                            try { Thread.sleep(40); } catch (InterruptedException ignored) {}
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                getMidi().sendMidi(getMidi().returnBytesFromHexText(msgPlay));
+                            }
+                            TransportManager.setState(true, 2, TransportManager.STATUS_PLAYING);
+                        } else {
+                            // CC10 in Skip mode loads the selected song. Do not send
+                            // CC51 here: in Load mode it is reserved for the user's
+                            // first Play press.
+                            TransportManager.setState(false, 1, TransportManager.STATUS_LOADED);
+                        }
+                    } else {
+                        TransportManager.setState(false, 0, TransportManager.STATUS_ON_CUE);
+                    }
                 }
+            } catch (Exception e) {
+                Log.e(TAG, "sendHelixMidiSetAndSong error set=" + targetSet + " song=" + targetSong, e);
             }
         });
     }
