@@ -328,7 +328,13 @@ public class InlineSetList extends RecyclerView {
     public void notifyToClearInlineSet(int from, int count) {
         if (mainActivityInterface!=null) {
             if (inlineSetListAdapter != null) {
-                mainActivityInterface.getMainHandler().post(() -> inlineSetListAdapter.notifyItemRangeRemoved(from, count));
+                mainActivityInterface.getMainHandler().post(() -> {
+                    if (inlineSetListAdapter != null) {
+                        // Use notifyDataSetChanged for safety - clearing a set can
+                        // cause position mismatches with stale ViewHolders
+                        inlineSetListAdapter.notifyDataSetChanged();
+                    }
+                });
             }
             checkVisibility();
         }
@@ -339,10 +345,14 @@ public class InlineSetList extends RecyclerView {
         if (mainActivityInterface != null) {
             scrollStatePreferenceKey = getScrollStatePreferenceKey();
             if (inlineSetListAdapter != null) {
-                // The current set may have been replaced rather than appended. A range
-                // insertion leaves stale rows/counts when the old and new sets differ.
+                // When switching sets, the adapter's item count changes drastically.
+                // Stop any ongoing scroll and force a complete refresh to prevent
+                // IndexOutOfBoundsException from stale ViewHolders.
                 mainActivityInterface.getMainHandler().post(() -> {
                     if (inlineSetListAdapter != null) {
+                        // Stop scroll and clear pending animations
+                        stopScroll();
+                        // Use notifyDataSetChanged for complete refresh (safest)
                         inlineSetListAdapter.notifyDataSetChanged();
                         restoreScrollState();
                     }
@@ -362,9 +372,16 @@ public class InlineSetList extends RecyclerView {
     // Insert a value at the end of the set
     public void notifyInlineSetInserted() {
         if (mainActivityInterface!=null) {
-            if (mainActivityInterface.getCurrentSet().getCurrentSetSize() > 0) {
-                mainActivityInterface.getMainHandler().post(() -> inlineSetListAdapter.notifyItemInserted(mainActivityInterface.getCurrentSet().getCurrentSetSize() - 1));
-            }
+            mainActivityInterface.getMainHandler().post(() -> {
+                if (inlineSetListAdapter != null) {
+                    int size = mainActivityInterface.getCurrentSet().getCurrentSetSize();
+                    if (size > 0) {
+                        // Use notifyDataSetChanged for safety - the adapter position may have
+                        // changed since this was posted (set switched, item removed, etc.)
+                        inlineSetListAdapter.notifyDataSetChanged();
+                    }
+                }
+            });
             checkVisibility();
         }
     }
@@ -373,10 +390,14 @@ public class InlineSetList extends RecyclerView {
     public void notifyInlineSetInserted(int position) {
         if (mainActivityInterface!=null) {
             mainActivityInterface.getMainHandler().post(() -> {
-                // Notify this item
-                inlineSetListAdapter.notifyItemInserted(position);
-                // Update the items after this as they need renumbered
-                inlineSetListAdapter.notifyItemRangeChanged(position, mainActivityInterface.getCurrentSet().getCurrentSetSize(), new String[]{updateNumber});
+                if (inlineSetListAdapter != null) {
+                    int size = mainActivityInterface.getCurrentSet().getCurrentSetSize();
+                    // Validate position is still in bounds (set may have changed)
+                    if (position >= 0 && position < size) {
+                        // Use notifyDataSetChanged for safety
+                        inlineSetListAdapter.notifyDataSetChanged();
+                    }
+                }
             });
             checkVisibility();
         }
@@ -395,14 +416,14 @@ public class InlineSetList extends RecyclerView {
     // Remove an item at a specific location
     public void notifyInlineSetRemoved(int position) {
         if (mainActivityInterface!=null) {
-            if (mainActivityInterface.getCurrentSet().getCurrentSetSize() > position) {
-                mainActivityInterface.getMainHandler().post(() -> {
-                    // Notify the item that was removed
-                    inlineSetListAdapter.notifyItemRemoved(position);
-                    // Update the items after this
-                    inlineSetListAdapter.notifyItemRangeChanged(position, mainActivityInterface.getCurrentSet().getCurrentSetSize(), new String[]{updateNumber});
-                });
-            }
+            mainActivityInterface.getMainHandler().post(() -> {
+                if (inlineSetListAdapter != null) {
+                    int size = mainActivityInterface.getCurrentSet().getCurrentSetSize();
+                    // Use notifyDataSetChanged for safety - position validation
+                    // is unreliable when the set changes between post and execution
+                    inlineSetListAdapter.notifyDataSetChanged();
+                }
+            });
             checkVisibility();
         }
     }
@@ -411,10 +432,10 @@ public class InlineSetList extends RecyclerView {
     public void notifyInlineSetMove(int from, int to) {
         if (mainActivityInterface!=null) {
             mainActivityInterface.getMainHandler().post(() -> {
-                inlineSetListAdapter.notifyItemMoved(from, to);
-                // Update the numbers
-                inlineSetListAdapter.notifyItemChanged(from, updateNumber);
-                inlineSetListAdapter.notifyItemChanged(to, updateNumber);
+                if (inlineSetListAdapter != null) {
+                    // Use notifyDataSetChanged for safety - positions may be stale
+                    inlineSetListAdapter.notifyDataSetChanged();
+                }
             });
             checkVisibility();
         }

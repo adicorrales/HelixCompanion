@@ -3470,12 +3470,15 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
     public void resetLastSentMidiSetIdx() {
         // Bump the epoch synchronously so the very next
         // sendHelixMidiSetAndSong() call captures the new value.
+        long oldEpoch = helixMidiEpoch.get();
         helixMidiEpoch.incrementAndGet();
+        Log.d(TAG, "resetLastSentMidiSetIdx: epoch " + oldEpoch + " -> " + helixMidiEpoch.get());
         // Reset the flags on the same serial executor that runs the send
         // tasks, guaranteeing the reset is applied before any subsequent send.
         helixMidiExecutor.execute(() -> {
             lastSentMidiSetIdx = -1;
             lastSentMidiSongPos = -1;
+            Log.d(TAG, "resetLastSentMidiSetIdx executor: flags reset, epoch=" + helixMidiEpoch.get());
         });
     }
 
@@ -3510,6 +3513,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
     @Override
     public void sendHelixMidiSetAndSong(int setIdx, int songPosition) {
         if (!isHelixSet()) {
+            Log.d(TAG, "sendHelixMidiSetAndSong: skipped (not Helix set)");
             return;
         }
         int ch = TransportManager.currentChannel();
@@ -3524,6 +3528,8 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
         String songMode = TransportManager.currentSongMode();
         String playMode = TransportManager.currentPlayMode();
 
+        Log.d(TAG, "sendHelixMidiSetAndSong: set=" + targetSet + " song=" + targetSong + " channel=" + channel + " lastSet=" + lastSentMidiSetIdx + " lastSong=" + lastSentMidiSongPos + " epoch=" + helixMidiEpoch.get());
+
         // Capture the epoch *before* enqueueing.  If resetLastSentMidiSetIdx()
         // is called between now and the moment this task actually runs, the
         // epoch inside the executor will differ and the stale task is dropped.
@@ -3531,12 +3537,16 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
 
         helixMidiExecutor.execute(() -> {
             try {
+                Log.d(TAG, "sendHelixMidiSetAndSong executor: epoch captured=" + epoch + " current=" + helixMidiEpoch.get() + " lastSentMidiSetIdx=" + lastSentMidiSetIdx);
+                
                 // Discard this task if the set was changed since it was enqueued.
                 if (epoch != helixMidiEpoch.get()) {
+                    Log.d(TAG, "sendHelixMidiSetAndSong executor: DISCARDED (epoch mismatch)");
                     return;
                 }
 
                 if (lastSentMidiSetIdx == targetSet && lastSentMidiSongPos == targetSong) {
+                    Log.d(TAG, "sendHelixMidiSetAndSong executor: SKIPPED (already sent)");
                     return;
                 }
 
@@ -3545,12 +3555,26 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
                 String msgPlay = "MIDI" + channel + ":CC51:127";
 
                 if (lastSentMidiSetIdx != targetSet) {
+                    Log.d(TAG, "sendHelixMidiSetAndSong executor: sending CC63:" + targetSet + " (different playlist)");
                     lastSentMidiSetIdx = targetSet;
                     lastSentMidiSongPos = 0;
 
-                    // 1. Send CC63:# with playlist number ONLY (Helix automatically cues song 0)
+                    // 1. Send CC63:# with playlist number
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        getMidi().sendMidi(getMidi().returnBytesFromHexText(msgSet));
+                        byte[] bytes = getMidi().returnBytesFromHexText(msgSet);
+                        Log.d(TAG, "sendHelixMidiSetAndSong: sending CC63 bytes=" + bytesToHex(bytes));
+                        boolean sent = getMidi().sendMidi(bytes);
+                        Log.d(TAG, "sendHelixMidiSetAndSong: CC63 sent=" + sent);
+                    }
+                    try { Thread.sleep(40); } catch (InterruptedException ignored) {}
+
+                    // 2. Send CC10:0 to explicitly select song 0 in the new playlist
+                    String msgSong0 = "MIDI" + channel + ":CC10:0";
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        byte[] bytes = getMidi().returnBytesFromHexText(msgSong0);
+                        Log.d(TAG, "sendHelixMidiSetAndSong: sending CC10:0 bytes=" + bytesToHex(bytes));
+                        boolean sent = getMidi().sendMidi(bytes);
+                        Log.d(TAG, "sendHelixMidiSetAndSong: CC10:0 sent=" + sent);
                     }
                     try { Thread.sleep(40); } catch (InterruptedException ignored) {}
 
@@ -3902,6 +3926,16 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
             return android.graphics.Color.parseColor("#4CAF50");
         }
         return android.graphics.Color.parseColor("#FFEB3B");
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        if (bytes == null) return "null";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < bytes.length; i++) {
+            if (i > 0) sb.append(" ");
+            sb.append(String.format("%02X", bytes[i] & 0xFF));
+        }
+        return sb.toString();
     }
 
     @Override
