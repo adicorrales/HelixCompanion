@@ -314,9 +314,30 @@ object TransportManager {
         when (ccNumber) {
             CC_SONG_SELECT -> onSongSelectFeedback()
             CC_PLAY -> onPlayFeedback(value)
-            // CC49 / CC47 / CC63 only reset the flags handled above.
+            CC_SET_SELECT -> onSetSelectFeedback(value)
+            // CC49 / CC47 only reset the flags handled above.
         }
         return true
+    }
+
+    /**
+     * Feedback for CC63 (playlist change from the Helix). When the user manually
+     * changes the playlist on the Helix, the app must select song 0 of the new
+     * playlist to keep the inline set highlight in sync.
+     */
+    private fun onSetSelectFeedback(setNumber: Int) {
+        feedbackHandler.post {
+            // Select song 0 of the new playlist (UI only, no CC10 sent back)
+            host?.selectSong(0, false)
+            // Reset transport state based on song mode
+            if (currentSongMode() == SONG_MODE_SKIP) {
+                val playing = currentPlayMode() == PLAY_MODE_PLAY
+                setState(playing, if (playing) 2 else 1,
+                        if (playing) STATUS_PLAYING else STATUS_LOADED)
+            } else {
+                setState(false, 0, STATUS_ON_CUE)
+            }
+        }
     }
 
     private fun onSongSelectFeedback() {
