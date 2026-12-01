@@ -16,6 +16,7 @@ import adco.helixsongview.interfaces.MainActivityInterface;
 import adco.helixsongview.interfaces.SetItemTouchInterface;
 import adco.helixsongview.setprocessing.SetObject;
 import adco.helixsongview.setprocessing.SetSlideGroupObject;
+import adco.helixsongview.songprocessing.Song;
 
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -402,8 +403,22 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
                 mainActivityInterface.setHelixSet(isHelixSetMode);
                 mainActivityInterface.getPreferences().setMyPreferenceString("selectedActiveSetFilename", loadedFilename);
                 mainActivityInterface.getPreferences().setMyPreferenceInt("selectedSelectSetPosition", position);
+
+                int targetSongIndex = 0;
+                Song activeSong = mainActivityInterface.getSong();
+                if (activeSong != null && activeSong.getFilename() != null && !activeSong.getFilename().isEmpty()) {
+                    int foundIndex = mainActivityInterface.getSetActions().indexSongInSet(activeSong);
+                    if (foundIndex >= 0) {
+                        targetSongIndex = foundIndex;
+                    } else {
+                        mainActivityInterface.getCurrentSet().setIndexSongInSet(0);
+                    }
+                } else {
+                    mainActivityInterface.getCurrentSet().setIndexSongInSet(0);
+                }
+
                 if (isHelixSetMode) {
-                    mainActivityInterface.sendHelixMidiSetAndSong(position, 0);
+                    mainActivityInterface.sendHelixMidiSetAndSong(position, targetSongIndex);
                 }
                 mainActivityInterface.notifyToInsertAllInlineSet();
                 mainActivityInterface.updateInlineSetVisibility();
@@ -413,6 +428,8 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
                 }
                 if (mainActivityInterface.getSetMenuFragment() != null) {
                     mainActivityInterface.getSetMenuFragment().refreshAdapters();
+                    mainActivityInterface.getSetMenuFragment().updateHighlight();
+                    mainActivityInterface.getSetMenuFragment().scrollToItem();
                 }
                 if (mainActivityInterface.getSelectSetFragment() != null) {
                     mainActivityInterface.getSelectSetFragment().refreshSelectSetAdapter();

@@ -3557,7 +3557,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
                 if (lastSentMidiSetIdx != targetSet) {
                     Log.d(TAG, "sendHelixMidiSetAndSong executor: sending CC63:" + targetSet + " (different playlist)");
                     lastSentMidiSetIdx = targetSet;
-                    lastSentMidiSongPos = 0;
+                    lastSentMidiSongPos = targetSong;
 
                     // 1. Send CC63:# with playlist number
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -3568,13 +3568,12 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
                     }
                     try { Thread.sleep(40); } catch (InterruptedException ignored) {}
 
-                    // 2. Send CC10:0 to explicitly select song 0 in the new playlist
-                    String msgSong0 = "MIDI" + channel + ":CC10:0";
+                    // 2. Send CC10:targetSong to explicitly select the corresponding song in the new playlist
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        byte[] bytes = getMidi().returnBytesFromHexText(msgSong0);
-                        Log.d(TAG, "sendHelixMidiSetAndSong: sending CC10:0 bytes=" + bytesToHex(bytes));
+                        byte[] bytes = getMidi().returnBytesFromHexText(msgTargetSong);
+                        Log.d(TAG, "sendHelixMidiSetAndSong: sending CC10:" + targetSong + " bytes=" + bytesToHex(bytes));
                         boolean sent = getMidi().sendMidi(bytes);
-                        Log.d(TAG, "sendHelixMidiSetAndSong: CC10:0 sent=" + sent);
+                        Log.d(TAG, "sendHelixMidiSetAndSong: CC10:" + targetSong + " sent=" + sent);
                     }
                     try { Thread.sleep(40); } catch (InterruptedException ignored) {}
 
