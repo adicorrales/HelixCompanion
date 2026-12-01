@@ -625,7 +625,6 @@ public class PerformanceFragment extends Fragment {
                     } else {
                         stillToCreateVariation = false;
                     }
-                    logStage("setLookup");
 
                     // Snapshot the requested song. MainActivity may update its current Song
                     // object immediately for a newer set selection while this load is queued.
@@ -636,8 +635,6 @@ public class PerformanceFragment extends Fragment {
                     final boolean stillToCreateVariationFinal = stillToCreateVariation;
                     final String keyInSetFinal = keyInSet;
                     mainActivityInterface.getThreadPoolExecutor().execute(() -> {
-                        // TEMPORARY: elapsed-time checkpoint of the pre-stage
-                        logStage("taskStart");
                         // Prepare the slide out and in animations based on swipe direction
                         setupSlideOut();
                         setupSlideIn();
@@ -680,7 +677,6 @@ public class PerformanceFragment extends Fragment {
                                 " lyrics=" + (songToUse.getLyrics() == null ? -1 : songToUse.getLyrics().length()));
 
                         mainActivityInterface.getMainHandler().post(() -> {
-                            logStage("post:bgColourToolbar");
                             if (myView != null) {
                                 // Set the default color
                                 myView.pageHolder.setBackgroundColor(mainActivityInterface.getMyThemeColors().getLyricsBackgroundColor());
@@ -699,7 +695,6 @@ public class PerformanceFragment extends Fragment {
                         // Now slide out the song and after a delay start the next bit of the processing
                         if (myView != null) {
                             myView.recyclerView.post(() -> {
-                                logStage("post:slideOutRecycler");
                                 if (myView!=null) {
                                     try {
                                         if (myView.recyclerView.getVisibility() == View.VISIBLE) {
@@ -723,7 +718,6 @@ public class PerformanceFragment extends Fragment {
                             if (perfNotifyMs >= 20) {
                                 Log.d(TAG, "notifySetFragment: " + perfNotifyMs + "ms");
                             }
-                            logStage("notifiedSet");
 
                             // If we want to show chord diagrams, we need to prepare them
                             if (mainActivityInterface.getPreferences().getMyPreferenceBoolean("displayChordDiagrams",false)) {
@@ -790,15 +784,9 @@ public class PerformanceFragment extends Fragment {
 
                             }
 
-                            logStage("chordImagesDone");
-
                             // Now continue with the song prep
                             if (getContext()!=null && mainActivityInterface!=null) {
                                 int delay = 50 + getContext().getResources().getInteger(R.integer.slide_out_time);
-                                logStage("schedulePrepareViews+" + delay);
-                                long pingStart = System.currentTimeMillis();
-                                mainActivityInterface.getMainHandler().post(
-                                        () -> Log.d(TAG, "mainPing: " + (System.currentTimeMillis() - pingStart) + "ms"));
                                 mainActivityInterface.getMainHandler().postDelayed(this::prepareSongViews, delay);
                             }
                         }
@@ -809,7 +797,6 @@ public class PerformanceFragment extends Fragment {
                 mainActivityInterface.getStorageAccess().updateCrashLog(e.toString());
             }
         }
-        logStage("doSongLoadEnd");
     }
     /**
      * Builds a signature describing everything the generated chord diagram PNGs depend on.
@@ -859,7 +846,6 @@ public class PerformanceFragment extends Fragment {
             if (perfRemoveMs >= 20) {
                 Log.d(TAG, "removeViews: " + perfRemoveMs + "ms");
             }
-            logStage("removedViews");
 
             // Make sure we are scrolled to the top of the views
             myView.recyclerView.scrollToTop();
@@ -873,7 +859,6 @@ public class PerformanceFragment extends Fragment {
                     Log.e(TAG, "PerformanceFragment error", e);
                 }
             }
-            logStage("scrolled");
 
             int[] screenSizes = mainActivityInterface.getDisplayMetrics();
             int screenWidth = screenSizes[0];
@@ -918,7 +903,6 @@ public class PerformanceFragment extends Fragment {
                     // Building and measuring the section views is CPU bound (hundreds of
                     // TextViews). Keep it off the main thread so the previous page stays
                     // responsive and no black frame is drawn while it is prepared.
-                    logStage("dispatchPrepareXML");
                     mainActivityInterface.getThreadPoolExecutor().execute(this::prepareXMLView);
                 } else {
                     endProcessing();
@@ -1082,7 +1066,6 @@ public class PerformanceFragment extends Fragment {
         } else {
             mainActivityInterface.setSongSheetTitleLayout(null);
         }
-        logStage("header");
 
         // Measure the header here, so nothing has to be attached to the window and
         // waited for. This used to cost a full layout pass + two handler round trips
@@ -1091,7 +1074,6 @@ public class PerformanceFragment extends Fragment {
 
         // Everything needed to display the song is now measured. This method runs on
         // a worker thread, so hand the measured views back to the UI thread.
-        logStage("prepareXMLDone");
         mainActivityInterface.getMainHandler().post(this::setUpTestViewListener);
     }
 
@@ -1115,7 +1097,6 @@ public class PerformanceFragment extends Fragment {
     }
 
     private void setUpTestViewListener() {
-        logStage("testViewListener");
         if (myView == null) {
             return;
         }
@@ -1332,32 +1313,9 @@ public class PerformanceFragment extends Fragment {
                     // Pass this scale factor to the zoom layout as the new minimum scale
                     myView.zoomLayout.setCurrentScale(scaleFactor);
                     myView.zoomLayout.setSongSize(widthAfterScale, heightAfterScale);
-                    logStage("songSize");
 
                     // Keep the current load locked through the final reveal callback.
                     // Otherwise a queued selection can clear this page before it is visible.
-
-                    // TEMPORARY: how long until the song is actually drawn on screen
-                    final long displayStartTime = System.currentTimeMillis();
-                    myView.pageHolder.getViewTreeObserver().addOnPreDrawListener(
-                            new ViewTreeObserver.OnPreDrawListener() {
-                                @Override
-                                public boolean onPreDraw() {
-                                    if (myView == null) {
-                                        return true;
-                                    }
-                                    int content = myView.songView.getCol1().getChildCount()
-                                            + myView.songView.getCol2().getChildCount()
-                                            + myView.songView.getCol3().getChildCount()
-                                            + myView.songView.getCol4().getChildCount();
-                                    long drawMs = System.currentTimeMillis() - displayStartTime;
-                                    Log.d(TAG, "preDraw: +" + drawMs + "ms content=" + content);
-                                    if (content > 0) {
-                                        myView.pageHolder.getViewTreeObserver().removeOnPreDrawListener(this);
-                                    }
-                                    return true;
-                                }
-                            });
 
                     // Slide in
                     long QOSAdjustment = doSongLoadQOSTime - (System.currentTimeMillis() - doSongLoadStartTime);
