@@ -48,6 +48,14 @@ public class SetListItemViewHolder extends RecyclerView.ViewHolder implements Vi
         this.itemTouchHelper = itemTouchHelper;
         this.setItemTouchInterface = setItemTouchInterface;
         this.mainActivityInterface = mainActivityInterface;
+
+        cardItem.setOnLongClickListener(v -> {
+            int pos = getAbsoluteAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION && setItemTouchInterface != null) {
+                setItemTouchInterface.onSongLongPress(pos, itemView);
+            }
+            return true;
+        });
     }
 
     @SuppressLint("ClickableViewAccessibility")

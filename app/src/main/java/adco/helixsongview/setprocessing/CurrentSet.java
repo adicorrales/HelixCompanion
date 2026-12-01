@@ -241,7 +241,20 @@ public class CurrentSet {
     public void updateCurrentSetPreferences() {
         setCurrent = mainActivityInterface.getSetActions().getSetAsPreferenceString();
         mainActivityInterface.getPreferences().setMyPreferenceString("setCurrent", setCurrent);
-        updateSetTitleView();
+
+        boolean autoSaveSets = mainActivityInterface.getPreferences().getMyPreferenceBoolean("autoSaveSets", false);
+        String currentSetName = getSetCurrentLastName();
+        if (autoSaveSets && currentSetName != null && !currentSetName.isEmpty()) {
+            mainActivityInterface.getThreadPoolExecutor().execute(() -> {
+                mainActivityInterface.getSetActions().saveTheSet();
+                String xml = mainActivityInterface.getSetActions().createSetXML(this);
+                mainActivityInterface.getStorageAccess().writeFileFromString("Sets", "", currentSetName, xml, false);
+                setSetCurrentBeforeEdits(setCurrent);
+                mainActivityInterface.getMainHandler().post(this::updateSetTitleView);
+            });
+        } else {
+            updateSetTitleView();
+        }
     }
 
     // The currently selected song in the set

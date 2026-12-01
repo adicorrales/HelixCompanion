@@ -1969,4 +1969,13 @@
     <string name="replace_all">Replace All</string>
     <string name="replacements_made">replacements made</string>
     <string name="not_found">Not found</string>
+    <string name="mode_reorder">Reorder</string>
+    <string name="mode_copy_to_set">Copy to Set</string>
+    <string name="song_added_to_set">Song added to set: %1$s</string>
+    <string name="general">General</string>
+    <string name="general_settings_info">General app settings and preferences</string>
+    <string name="auto_save_sets">Auto save sets</string>
+    <string name="auto_save_sets_info">Automatically save changes when adding, removing or reordering songs in the active set</string>
+    <string name="set_remove_item">Remove from set</string>
+    <string name="set_remove_item_info">Remove this song from the current set without deleting it from device</string>
 </resources>

@@ -68,6 +68,9 @@
             android:label="settings_categories"
             tools:layout="@layout/settings_categories">
             <action
+                android:id="@+id/action_preferencesFragment_to_generalSettingsFragment"
+                app:destination="@id/generalSettingsFragment" />
+            <action
                 android:id="@+id/action_preferencesFragment_to_nearbyConnectionsFragment"
                 app:destination="@id/nearbyConnectionsFragment" />
             <action
@@ -108,6 +111,12 @@
                 app:destination="@id/searchMenuFragment" />
 
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         <!-- The storage graph -->
         <navigation
@@ -168,6 +177,12 @@
                     app:destination="@id/syncNearbyFragment" />
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <!-- The Sync with Nearby fragment -->
             <fragment
                 android:id="@+id/syncNearbyFragment"
@@ -178,6 +193,12 @@
                     android:id="@+id/deepLinkSync"
                     app:uri="@string/deeplink_sync" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
             <!-- The OpenChords fragment -->
             <fragment
@@ -190,6 +211,12 @@
                     app:uri="@string/deeplink_openchords"/>
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <fragment
                 android:id="@+id/kitKatFolderChoose"
                 android:name="adco.helixsongview.filemanagement.KitKatFolderChooseFragment"
@@ -199,6 +226,12 @@
                     android:id="@+id/deepLinkKitKat"
                     app:uri="@string/deeplink_kitkat_choose" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <!-- Choose the storage fragment -->
             <fragment
                 android:id="@+id/backupOSBFragment"
@@ -210,6 +243,12 @@
                     app:uri="@string/deeplink_backup" />
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <fragment
                 android:id="@+id/moveContentFragment"
                 android:name="adco.helixsongview.filemanagement.MoveContentFragment"
@@ -218,6 +257,12 @@
                 <deepLink android:id="@+id/deepLinkMove"
                     app:uri="@string/deeplink_move"/>
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         </navigation>
 
@@ -231,6 +276,12 @@
                 android:id="@+id/deepLinkNearby"
                 app:uri="@string/deeplink_nearby" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         <!-- Display graph -->
         <navigation
@@ -269,6 +320,12 @@
                     app:destination="@id/marginsFragment" />
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <!-- Theme fragment -->
             <fragment
                 android:id="@+id/themeSetupFragment"
@@ -276,6 +333,12 @@
                 android:label="settings_theme"
                 tools:layout="@layout/settings_theme">
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
             <!-- Colour chooser -->
             <dialog
@@ -298,6 +361,12 @@
                     app:uri="@string/deeplink_fonts" />
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <!-- Font preview -->
             <fragment
                 android:id="@+id/fontSetupPreviewFragment"
@@ -313,6 +382,12 @@
                     android:id="@+id/deepLinkActionBar"
                     app:uri="@string/deeplink_actionbar" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/menuSettingsFragment"
                 android:name="adco.helixsongview.screensetup.MenuSettingsFragment"
@@ -322,6 +397,12 @@
                     android:id="@+id/deepLinkMenu"
                     app:uri="@string/deeplink_menu_settings" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/displayExtraFragment"
                 android:name="adco.helixsongview.screensetup.DisplayExtraFragment"
@@ -331,6 +412,12 @@
                     android:id="@+id/deepLinkDisplayExtra"
                     app:uri="@string/deeplink_display_extra" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/displayScalingFragment"
                 android:name="adco.helixsongview.screensetup.DisplayScalingFragment"
@@ -340,6 +427,12 @@
                     android:id="@+id/deepLinkScaling"
                     app:uri="@string/deeplink_scaling" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
 
 
@@ -352,6 +445,12 @@
                     android:id="@+id/deepLinkInlineSet"
                     app:uri="@string/deeplink_inlineset" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/marginsFragment"
                 android:name="adco.helixsongview.screensetup.MarginsFragment"
@@ -361,6 +460,12 @@
                     android:id="@+id/deepLinkMargins"
                     app:uri="@string/deeplink_margins" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         </navigation>
 
@@ -376,6 +481,12 @@
                 android:id="@+id/deepLinkProfiles"
                 app:uri="@string/deeplink_profiles" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         <!-- Controls graph -->
         <navigation
@@ -408,6 +519,12 @@
                     app:destination="@id/hotZonesSettingsFragment" />
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <!-- Pedal settings -->
             <fragment
                 android:id="@+id/pedalsFragment"
@@ -418,6 +535,12 @@
                     android:id="@+id/deepLinkPedals"
                     app:uri="@string/deeplink_pedals" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/pageButtonFragment"
                 android:name="adco.helixsongview.controls.PageButtonFragment"
@@ -427,6 +550,12 @@
                     android:id="@+id/deepLinkPageButtons"
                     app:uri="@string/deeplink_page_buttons" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/gesturesFragment"
                 android:name="adco.helixsongview.controls.GesturesFragment"
@@ -436,6 +565,12 @@
                     android:id="@+id/deepLinkGestures"
                     app:uri="@string/deeplink_gestures" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/swipeFragment"
                 android:name="adco.helixsongview.controls.SwipeFragment"
@@ -445,6 +580,12 @@
                     android:id="@+id/deepLinkSwipe"
                     app:uri="@string/deeplink_swipe" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/hotZonesSettingsFragment"
                 android:name="adco.helixsongview.controls.HotZonesSettingsFragment"
@@ -454,6 +595,12 @@
                     android:id="@+id/deepLinkHotZones"
                     app:uri="@string/website_hot_zones"/>
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         </navigation>
 
@@ -480,6 +627,12 @@
 
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             <!-- Language -->
             <fragment
                 android:id="@+id/languageFragment"
@@ -490,6 +643,12 @@
                     android:id="@+id/deepLinkLanguage"
                     app:uri="@string/deeplink_language" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
 
             <!-- Share logs -->
@@ -502,6 +661,12 @@
                     android:id="@+id/deepLinkShareLogs"
                     app:uri="@string/deeplink_logs" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
 
 
@@ -545,6 +710,12 @@
 
            </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
 
 
 
@@ -560,6 +731,12 @@
                     android:id="@+id/action_linksFragment_to_linksBottomSheet"
                     app:destination="@id/linksBottomSheet" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <dialog
                 android:id="@+id/linksBottomSheet"
                 android:name="adco.helixsongview.links.LinksBottomSheet"
@@ -582,6 +759,12 @@
                         android:id="@+id/deepLinkChords"
                         app:uri="@string/deeplink_chords" />
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
                 <fragment
                     android:id="@+id/chordFormatFragment"
                     android:name="adco.helixsongview.chords.ChordFormatFragment"
@@ -591,6 +774,12 @@
                     android:id="@+id/deepLinkChordSettings"
                     app:uri="@string/deeplink_chords_settings" />
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
                 <fragment
                     android:id="@+id/customChordsFragment"
                     android:name="adco.helixsongview.chords.CustomChordsFragment"
@@ -600,6 +789,12 @@
                         android:id="@+id/deepLinkChordsCustom"
                         app:uri="@string/deeplink_chords_custom" />
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
             </navigation>
             <navigation android:id="@+id/pads_graph"
@@ -619,6 +814,12 @@
                         android:id="@+id/deepLinkPads"
                         app:uri="@string/deeplink_pads" />
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
                 <fragment
                     android:id="@+id/customPadsFragment"
                     android:name="adco.helixsongview.backingtracks.CustomPadsFragment"
@@ -663,6 +864,12 @@
                         app:destination="@id/importIOSFragment" />
                 </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
                 <!-- OSB Import -->
                 <fragment
                     android:id="@+id/importOSBFragment"
@@ -674,6 +881,12 @@
                         app:uri="@string/deeplink_import_osb"/>
                 </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
                 <fragment
                     android:id="@+id/importOnlineFragment"
                     android:name="adco.helixsongview.importsongs.ImportOnlineFragment"
@@ -683,6 +896,12 @@
                         android:id="@+id/deepLinkImportOnline"
                         app:uri="@string/deeplink_import_online"/>
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
                 <fragment
                     android:id="@+id/importFileFragment"
                     android:name="adco.helixsongview.importsongs.ImportFileFragment"
@@ -693,6 +912,12 @@
                         app:uri="@string/deeplink_import_file"/>
 
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
                 <fragment
                     android:id="@+id/importBulkFragment"
                     android:name="adco.helixsongview.importsongs.ImportBulkFragment"
@@ -703,6 +928,12 @@
                         app:uri="@string/deeplink_import_bulk"/>
 
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
                 <fragment
                     android:id="@+id/importIOSFragment"
                     android:name="adco.helixsongview.backupandrestore.ImportIOSFragment"
@@ -713,6 +944,12 @@
                         app:uri="@string/deeplink_onsong"/>
                 </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
             </navigation>
             <fragment
                 android:id="@+id/autoscrollSettingsFragment"
@@ -722,6 +959,12 @@
                 <deepLink android:id="@+id/deepLinkAutoscroll"
                     app:uri="@string/deeplink_autoscroll_settings"/>
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
         </navigation>
 
@@ -734,6 +977,12 @@
                 android:id="@+id/deepLinkAppMode"
                 app:uri="@string/deeplink_app_mode" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
         <navigation
             android:id="@+id/set_graph"
             app:startDestination="@id/setActionsFragment">
@@ -756,6 +1005,12 @@
                     app:destination="@id/importSetBundleFragment" />
 
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <fragment
                 android:id="@+id/setManageFragment"
                 android:name="adco.helixsongview.setprocessing.SetManageFragment"
@@ -765,6 +1020,12 @@
                     android:id="@+id/deepLinkSetsManage"
                     app:uri="@string/deeplink_sets_manage" />
                 </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
             <fragment
                 android:id="@+id/importSetBundleFragment"
@@ -776,6 +1037,12 @@
                     app:uri="@string/deeplink_set_bundle" />
             </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
 
             <fragment
                 android:id="@+id/backupRestoreSetsFragment"
@@ -786,6 +1053,12 @@
                     android:id="@+id/deepLinkSetsBackupRestore"
                     app:uri="@string/deeplink_sets_backup_restore"/>
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
         </navigation>
 
 
@@ -798,6 +1071,12 @@
                 android:id="@+id/deepLinkSearch"
                 app:uri="@string/deeplink_search_menu" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
         <navigation android:id="@+id/midi_graph"
             app:startDestination="@id/midiOptionsFragment">
             <fragment
@@ -810,6 +1089,12 @@
                     android:id="@+id/deepLinkMidi"
                     app:uri="@string/deeplink_midi" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
 
             <fragment
                 android:id="@+id/midiOptionsFragment"
@@ -832,6 +1117,12 @@
                     android:id="@+id/action_midiOptionsFragment_to_midiClock"
                     app:destination="@id/midiClock" />
             </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
             <dialog
                 android:id="@+id/midiSongActionsBottomSheet"
                 android:name="adco.helixsongview.midi.MidiSongBottomSheet"
@@ -875,6 +1166,12 @@
                 app:destination="@id/editsongFeatures" />
         </fragment>
 
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
+
         <!-- The main song fields -->
         <fragment
             android:id="@+id/editSongFragmentMain"
@@ -902,6 +1199,12 @@
                 android:id="@+id/action_songMenuFragment_to_songMenuBottomSheet"
                 app:destination="@id/songMenuBottomSheet" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
         <dialog
             android:id="@+id/songMenuBottomSheet"
             android:name="adco.helixsongview.songmenu.SongMenuBottomSheet"
@@ -922,6 +1225,12 @@
                 android:id="@+id/action_setMenuFragment_to_setVariationBottomSheet"
                 app:destination="@id/setVariationBottomSheet" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
         <dialog
             android:id="@+id/setMenuBottomSheet"
             android:name="adco.helixsongview.setmenu.SetMenuBottomSheet"
@@ -952,6 +1261,12 @@
                 android:id="@+id/deepLinkHelix"
                 app:uri="@string/deeplink_helix" />
         </fragment>
+
+        <fragment
+            android:id="@+id/generalSettingsFragment"
+            android:name="adco.helixsongview.preferences.GeneralSettingsFragment"
+            android:label="GeneralSettingsFragment"
+            tools:layout="@layout/settings_general" />
     </navigation>
 
 
