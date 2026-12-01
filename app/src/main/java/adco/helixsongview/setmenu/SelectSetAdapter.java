@@ -14,6 +14,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import adco.helixsongview.R;
 import adco.helixsongview.interfaces.MainActivityInterface;
 import adco.helixsongview.interfaces.SetItemTouchInterface;
+import adco.helixsongview.setprocessing.SetObject;
+import adco.helixsongview.setprocessing.SetSlideGroupObject;
 
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -250,6 +252,62 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
             }
             holder.titleView.setText(niceName);
         }
+
+        holder.itemView.setOnDragListener((v, event) -> {
+            switch (event.getAction()) {
+                case android.view.DragEvent.ACTION_DRAG_STARTED:
+                    return event.getClipDescription().hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN);
+                case android.view.DragEvent.ACTION_DRAG_ENTERED:
+                    if (isHelixSetMode && finalActualPosition > 0) {
+                        int highlightColor = mainActivityInterface.getPalette().secondary;
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            holder.cardView.setCardBackgroundColor(ColorStateList.valueOf(highlightColor));
+                        } else {
+                            holder.cardView.setBackgroundColor(highlightColor);
+                        }
+                    }
+                    return true;
+                case android.view.DragEvent.ACTION_DRAG_EXITED:
+                case android.view.DragEvent.ACTION_DRAG_ENDED:
+                    int restoreColor = mainActivityInterface.getMyThemeColors().getSetInactiveColor();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        holder.cardView.setCardBackgroundColor(ColorStateList.valueOf(restoreColor));
+                    } else {
+                        holder.cardView.setBackgroundColor(restoreColor);
+                    }
+                    return true;
+                case android.view.DragEvent.ACTION_DROP:
+                    int dropRestoreColor = mainActivityInterface.getMyThemeColors().getSetInactiveColor();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        holder.cardView.setCardBackgroundColor(ColorStateList.valueOf(dropRestoreColor));
+                    } else {
+                        holder.cardView.setBackgroundColor(dropRestoreColor);
+                    }
+
+                    android.content.ClipData.Item clipItem = event.getClipData().getItemAt(0);
+                    String data = clipItem.getText().toString();
+                    String[] parts = data.split("::", -1);
+                    if (parts.length >= 4) {
+                        String folder = parts[0];
+                        String filename = parts[1];
+                        String key = parts[2];
+                        String title = parts[3];
+
+                        int targetPos = holder.getAbsoluteAdapterPosition();
+                        if (targetPos == RecyclerView.NO_POSITION) {
+                            targetPos = position;
+                        }
+                        if (isHelixSetMode && targetPos > 0) {
+                            String targetFilename = getFilenameForPosition(targetPos);
+                            if (targetFilename != null && !targetFilename.equalsIgnoreCase("Song Library")) {
+                                addSongToSetAndSave(targetFilename, folder, filename, key, title);
+                            }
+                        }
+                    }
+                    return true;
+            }
+            return false;
+        });
     }
 
     private void onSetItemClicked(int position) {
@@ -361,6 +419,53 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
                 }
                 mainActivityInterface.updateSetList();
             });
+        });
+    }
+
+    public void addSongToSetAndSave(String targetFilename, String folder, String filename, String key, String title) {
+        mainActivityInterface.getThreadPoolExecutor().execute(() -> {
+            SetObject setObject = mainActivityInterface.getSetActions().createSetObjectFromFilename(targetFilename);
+            if (setObject == null) {
+                setObject = new SetObject();
+                setObject.setSetName(targetFilename);
+            }
+            if (setObject.getSlideGroups() == null) {
+                setObject.setSlideGroups(new ArrayList<>());
+            }
+
+            SetSlideGroupObject slideGroup = new SetSlideGroupObject();
+            slideGroup.setType("song");
+            slideGroup.setName(filename);
+            slideGroup.setPath(folder);
+            slideGroup.setPrefKey(key != null ? key : "");
+            setObject.getSlideGroups().add(slideGroup);
+
+            String xml = mainActivityInterface.getSetActions().createSetXMLFromSetObject(setObject);
+            boolean saved = mainActivityInterface.getStorageAccess().writeFileFromString("Sets", "", targetFilename, xml, false);
+
+            if (saved) {
+                String activeFilename = mainActivityInterface.getPreferences().getMyPreferenceString("selectedActiveSetFilename", "Song Library");
+                if (activeFilename.equalsIgnoreCase(targetFilename)) {
+                    mainActivityInterface.getMainHandler().post(() -> {
+                        mainActivityInterface.getCurrentSet().addItemToSet(folder, filename, title, key, "", true);
+                        if (mainActivityInterface.getSetMenuFragment() != null) {
+                            mainActivityInterface.getSetMenuFragment().refreshAdapters();
+                        }
+                    });
+                }
+
+                mainActivityInterface.getMainHandler().post(() -> {
+                    String niceName = targetFilename;
+                    if (targetFilename.contains("__")) {
+                        String[] bits = targetFilename.split("__");
+                        niceName = bits[bits.length - 1];
+                    }
+                    Context ctx = (Context) mainActivityInterface;
+                    String msg = String.format(java.util.Locale.getDefault(),
+                            ctx.getString(R.string.song_added_to_set), niceName);
+                    android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show();
+                });
+            }
         });
     }
 

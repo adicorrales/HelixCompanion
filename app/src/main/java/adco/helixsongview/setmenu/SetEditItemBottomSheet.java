@@ -210,6 +210,23 @@ public class SetEditItemBottomSheet extends BottomSheetCommon {
         if (setItemInfo.songicon.equals("Image") || setItemInfo.songicon.equals("PDF")) {
             myView.editVariation.setEnabled(false);
         }
+
+        myView.removeFromSetButton.setOnClickListener(v -> {
+            if (mainActivityInterface != null && mainActivityInterface.getCurrentSet() != null) {
+                mainActivityInterface.getCurrentSet().removeFromCurrentSet(setPosition, null);
+
+                if (mainActivityInterface.getSetMenuFragment() != null) {
+                    mainActivityInterface.getSetMenuFragment().notifyItemRemoved(setPosition);
+                    mainActivityInterface.getSetMenuFragment().refreshAdapters();
+                }
+
+                Context ctx = getContext() != null ? getContext() : (Context) mainActivityInterface;
+                if (ctx != null) {
+                    android.widget.Toast.makeText(ctx, getString(R.string.set_item_removed), android.widget.Toast.LENGTH_SHORT).show();
+                }
+            }
+            dismiss();
+        });
     }
 
     private void updateFilesInFolder(String[] originalFolderFile) {

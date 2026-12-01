@@ -16,6 +16,16 @@
             android:paddingBottom="@dimen/extra_scroll_space_large">
 
             <adco.helixsongview.customviews.MyMaterialTextView
+                android:id="@+id/generalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/general"
+                android:hint="@string/general_settings_info"
+                app:size="large"/>
+            <adco.helixsongview.customviews.MyDivider
+                style="@style/MyDividerLine"/>
+
+            <adco.helixsongview.customviews.MyMaterialTextView
                 android:id="@+id/helixButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

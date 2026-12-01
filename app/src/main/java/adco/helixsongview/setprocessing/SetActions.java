@@ -1670,7 +1670,11 @@ public class SetActions {
         }
         return setObject;
     }
-    public void createSetXMLFromSetObject(SetObject setObject, boolean updateLastModified) {
+    public String createSetXMLFromSetObject(SetObject setObject) {
+        return createSetXMLFromSetObject(setObject, true);
+    }
+
+    public String createSetXMLFromSetObject(SetObject setObject, boolean updateLastModified) {
         // Now we build the xml!!
         StringBuilder stringBuilder = new StringBuilder();
         stringBuilder.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
@@ -1726,6 +1730,7 @@ public class SetActions {
             stringBuilder.append("</set>");
 
         }
+        return stringBuilder.toString();
     }
     private String getSetXMLBitForSong(SetSlideGroupObject setSlideGroupObject) {
         // This creates the slide_group tag for a song in the following format

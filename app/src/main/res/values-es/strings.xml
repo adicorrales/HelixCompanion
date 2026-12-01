@@ -1569,4 +1569,13 @@
     <string name="worship">Culto</string>
     <string name="zone">Zona</string>
     <string name="zoom_level">Nivel de zoom</string>
+    <string name="mode_reorder">Reordenar</string>
+    <string name="mode_copy_to_set">Copiar a Set</string>
+    <string name="song_added_to_set">Canción añadida al set: %1$s</string>
+    <string name="general">General</string>
+    <string name="general_settings_info">Ajustes y preferencias generales de la aplicación</string>
+    <string name="auto_save_sets">Salvar sets automáticamente</string>
+    <string name="auto_save_sets_info">Guarda automáticamente los cambios al agregar, eliminar o reordenar canciones en el set actual</string>
+    <string name="set_remove_item">Remover del set</string>
+    <string name="set_remove_item_info">Quita esta canción del set actual sin borrarla del dispositivo</string>
 </resources>

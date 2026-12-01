@@ -141,6 +141,7 @@ public class SettingsCategories extends Fragment {
     }
 
     private void setListeners() {
+        myView.generalButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null, R.id.generalSettingsFragment));
         myView.storageButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null, R.id.storage_graph));
         myView.displayButton.setOnClickListener(v -> mainActivityInterface.navigateToFragment(null, R.id.display_graph));
         myView.actionsButton.setOnClickListener(v -> {

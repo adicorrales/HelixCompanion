@@ -35,6 +35,11 @@ public class SetMenuFragment extends Fragment {
     private int renderedSetSize = -1;
     private int renderedSongIndex = -2;
     private boolean renderedCategoryActive;
+    private boolean isReorderMode = true;
+
+    public boolean isReorderMode() {
+        return isReorderMode;
+    }
 
     protected boolean isHelixSetMode() {
         return true;
@@ -217,6 +222,11 @@ public class SetMenuFragment extends Fragment {
     private void enableSwipeToDeleteAndUndo() {
         SetListItemCallback setListItemCallback = new SetListItemCallback(getContext(),setAdapter) {
             @Override
+            public boolean isLongPressDragEnabled() {
+                return isReorderMode;
+            }
+
+            @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int i) {
 
                 final int position = viewHolder.getAbsoluteAdapterPosition();
@@ -256,6 +266,16 @@ public class SetMenuFragment extends Fragment {
     }
 
     private void setListeners() {
+        if (myView.modeSwitch != null && isAdded()) {
+            myView.modeSwitch.setChecked(isReorderMode);
+            myView.modeSwitch.setText(isReorderMode ? getString(R.string.mode_reorder) : getString(R.string.mode_copy_to_set));
+            myView.modeSwitch.getSwitch().setOnCheckedChangeListener((buttonView, isChecked) -> {
+                isReorderMode = isChecked;
+                if (isAdded()) {
+                    myView.modeSwitch.setText(isChecked ? getString(R.string.mode_reorder) : getString(R.string.mode_copy_to_set));
+                }
+            });
+        }
         myView.saveSetButton.post(() -> myView.saveSetButton.setOnClickListener(v -> {
             if (mainActivityInterface == null || mainActivityInterface.getCurrentSet() == null) return;
             String currentSetName = mainActivityInterface.getCurrentSet().getSetCurrentLastName();

@@ -3596,12 +3596,8 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
                         } else {
                             TransportManager.setState(false, 1, TransportManager.STATUS_LOADED);
                         }
-                        // Only ask the app to show song 0 when this set change came from
-                        // outside the app. If the app initiated the load, that request is
-                        // already queued and this would reload song 0 first.
-                        if (!currentlyLoadingSongFromSet) {
-                            getMainHandler().post(() -> loadSongFromSet(0, false));
-                        }
+                        // Set change from app/sets tab does not automatically load song 0 or leave sets tab.
+                        // User exits sets tab voluntarily using back arrow.
                     }
                 } else {
                     // Same playlist

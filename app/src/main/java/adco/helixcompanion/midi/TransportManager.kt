@@ -327,8 +327,7 @@ object TransportManager {
      */
     private fun onSetSelectFeedback(setNumber: Int) {
         feedbackHandler.post {
-            // Select song 0 of the new playlist (UI only, no CC10 sent back)
-            host?.selectSong(0, false)
+            // Changing set in the sets tab should not automatically load song 0 or leave the sets tab.
             // Reset transport state based on song mode
             if (currentSongMode() == SONG_MODE_SKIP) {
                 val playing = currentPlayMode() == PLAY_MODE_PLAY

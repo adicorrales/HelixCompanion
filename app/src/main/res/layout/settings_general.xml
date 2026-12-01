@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DefaultView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/extra_scroll_space_large">
+
+            <adco.helixsongview.customviews.MyMaterialSwitch
+                android:id="@+id/autoSaveSetsSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/auto_save_sets"
+                android:hint="@string/auto_save_sets_info"
+                app:size="large" />
+
+            <adco.helixsongview.customviews.MyDivider
+                style="@style/MyDividerLine" />
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

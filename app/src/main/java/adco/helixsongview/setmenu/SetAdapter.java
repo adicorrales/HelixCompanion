@@ -224,6 +224,25 @@ public class SetAdapter extends RecyclerView.Adapter<SetListItemViewHolder> impl
     }
 
     @Override
+    public void onSongLongPress(int position, View view) {
+        if (mainActivityInterface.getSetMenuFragment() != null && mainActivityInterface.getSetMenuFragment().isReorderMode()) {
+            return;
+        }
+        SetItemInfo si = mainActivityInterface.getCurrentSet().getSetItemInfo(position);
+        if (si != null && si.songfilename != null && !si.songfilename.isEmpty()) {
+            String dragData = si.songfolder + "::" + si.songfilename + "::" + (si.songkey != null ? si.songkey : "") + "::" + si.songtitle;
+            android.content.ClipData.Item item = new android.content.ClipData.Item(dragData);
+            android.content.ClipData dragDataObj = new android.content.ClipData("song", new String[]{android.content.ClipDescription.MIMETYPE_TEXT_PLAIN}, item);
+            View.DragShadowBuilder shadowBuilder = new View.DragShadowBuilder(view);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                view.startDragAndDrop(dragDataObj, shadowBuilder, null, 0);
+            } else {
+                view.startDrag(dragDataObj, shadowBuilder, null, 0);
+            }
+        }
+    }
+
+    @Override
     // Use a payload to update the background color or text of the items
     public void onBindViewHolder(@NonNull SetListItemViewHolder holder, int position, @NonNull List<Object> payloads) {
         position = holder.getAbsoluteAdapterPosition();
