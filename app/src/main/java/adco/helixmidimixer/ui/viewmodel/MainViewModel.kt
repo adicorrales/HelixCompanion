@@ -15,6 +15,9 @@ import adco.helixcompanion.midi.BleDeviceInfo
 import adco.helixcompanion.midi.BleMidiManager
 import adco.helixcompanion.midi.MidiSender
 import adco.helixcompanion.midi.TransportManager
+import adco.helixcompanion.midi.UsbMidiConnectionState
+import adco.helixcompanion.midi.UsbMidiDeviceInfo
+import adco.helixcompanion.midi.UsbMidiManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +32,8 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(
     private val repository: DataStoreRepository,
-    val bleMidiManager: BleMidiManager
+    val bleMidiManager: BleMidiManager,
+    val usbMidiManager: UsbMidiManager
 ) : ViewModel() {
 
     private val _selectedGroup = MutableStateFlow(OutputGroup.OUTPUT_1_4)
@@ -108,6 +112,8 @@ class MainViewModel(
 
     val bleConnectionState: StateFlow<BleConnectionState> = bleMidiManager.connectionState
     val scannedDevices: StateFlow<List<BleDeviceInfo>> = bleMidiManager.scannedDevices
+    val usbConnectionState: StateFlow<UsbMidiConnectionState> = usbMidiManager.connectionState
+    val usbDevices: StateFlow<List<UsbMidiDeviceInfo>> = usbMidiManager.availableDevices
 
     private val songChannelNames = repository.getSongChannelNames()
     private val muteStates = repository.getMuteStates()
@@ -221,9 +227,14 @@ class MainViewModel(
                 _pans.value = current
             }
         }
-        // Listen to incoming MIDI CC packets over BLE
+        // Listen to incoming MIDI CC packets over the shared sessions (BLE and USB)
         viewModelScope.launch {
             bleMidiManager.incomingMidiCc.collect { ccMsg ->
+                handleIncomingMidiCc(ccMsg.ccNumber, ccMsg.value, ccMsg.channel)
+            }
+        }
+        viewModelScope.launch {
+            usbMidiManager.incomingMidiCc.collect { ccMsg ->
                 handleIncomingMidiCc(ccMsg.ccNumber, ccMsg.value, ccMsg.channel)
             }
         }
@@ -231,6 +242,11 @@ class MainViewModel(
         // Auto-reconnect to last used device on startup if enabled
         viewModelScope.launch {
             try {
+                // A shared USB session chosen in Song View is already an active
+                // transport: do not bring up Bluetooth on top of it.
+                if (usbMidiManager.isConnected()) {
+                    return@launch
+                }
                 val enabled = repository.getAutoReconnectEnabled().first()
                 if (enabled) {
                     val address = repository.getLastBleDeviceAddress().first()
@@ -470,6 +486,9 @@ class MainViewModel(
     }
 
     fun connectBleDevice(device: BluetoothDevice) {
+        // Only one transport at a time: the MIDI send gateway prefers USB, so a
+        // stale USB session would hide the Bluetooth device the user just chose.
+        usbMidiManager.disconnect()
         bleMidiManager.connect(device)
         viewModelScope.launch {
             repository.saveLastBleDeviceAddress(device.address)
@@ -484,6 +503,20 @@ class MainViewModel(
 
     fun disconnectBleDevice() {
         bleMidiManager.disconnect()
+    }
+
+    fun refreshUsbDevices() {
+        usbMidiManager.refreshAvailableDevices()
+    }
+
+    fun connectUsbDevice(device: UsbMidiDeviceInfo) {
+        // Only one transport at a time.
+        bleMidiManager.disconnect()
+        usbMidiManager.connect(device.info)
+    }
+
+    fun disconnectUsbDevice() {
+        usbMidiManager.disconnect()
     }
 
     override fun onCleared() {

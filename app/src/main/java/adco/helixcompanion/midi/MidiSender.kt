@@ -14,28 +14,31 @@ import adco.helixcompanion.HelixCompanionApplication
  * Routing keeps the historic priority of Song View's `Midi`, so nothing changes
  * for existing setups:
  *   1. direct GATT (when the fallback enabled it, e.g. budget devices)
- *   2. a local USB MIDI port
+ *   2. the process wide shared USB session
  *   3. the process wide shared BLE session
+ *   4. a legacy local port owned by Song View's `Midi` (fallback only)
  *
- * The low level local transports belong to Song View's `Midi` instance and are
- * registered through [setFallback]; they are cleared when that activity is
- * destroyed, after which only the shared BLE session remains available.
+ * Only the direct GATT path belongs to Song View's `Midi` instance; USB and BLE
+ * are shared resources so both Song View and the Matrix Mixer use the same
+ * connection. The local transports are registered through [setFallback] and are
+ * cleared when that activity is destroyed, after which the shared sessions
+ * remain available.
  */
 object MidiSender {
 
     /**
      * Low level local transport owned by Song View's `Midi`: direct GATT writes
-     * and local USB MIDI ports.
+     * and, as a last resort, a local USB MIDI port.
      */
     interface Fallback {
         /**
-         * Called before every send so the instance can refresh its state (it
-         * lazily opens USB ports). Returns true when the message must be
-         * written by this instance instead of the shared BLE session.
+         * Called before every send so the instance can refresh its state.
+         * Returns true when the message must be written by this instance
+         * (direct GATT) instead of a shared session.
          */
         fun prefersLocalTransport(): Boolean
 
-        /** Write through direct GATT or the local USB port. Never uses BLE. */
+        /** Write through direct GATT or a legacy local USB port. Never uses BLE. */
         fun sendLocal(bytes: ByteArray): Boolean
     }
 
@@ -60,6 +63,9 @@ object MidiSender {
     private val bleMidiManager: BleMidiManager?
         get() = (appContext as? HelixCompanionApplication)?.bleMidiManager
 
+    private val usbMidiManager: UsbMidiManager?
+        get() = (appContext as? HelixCompanionApplication)?.usbMidiManager
+
     /**
      * Send raw MIDI bytes. Returns true when a transport accepted them.
      * Empty messages are treated as already sent (historic behaviour).
@@ -72,6 +78,11 @@ object MidiSender {
         val local = fallback
         if (local != null && local.prefersLocalTransport()) {
             return local.sendLocal(bytes)
+        }
+        // USB and Bluetooth are shared sessions: either feature can use them.
+        val usb = usbMidiManager
+        if (usb != null && usb.isConnected()) {
+            return usb.sendMidiMessage(bytes)
         }
         val ble = bleMidiManager
         if (ble != null && ble.isConnected()) {
