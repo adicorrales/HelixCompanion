@@ -249,11 +249,10 @@ object TransportManager {
     // ---------------------------------------------------------------------
     // Feedback from the Helix: one entry point for both delivery paths
     // ---------------------------------------------------------------------
-    // With a BLE connection every incoming CC reaches the app twice: once
-    // through BleMidiManager's parsed CC flow (Matrix) and once through the
-    // forwarded MidiReceiver (Song View, which also posts it twice for CCs on
-    // the song channel). The same tuple inside a short window is therefore
-    // handled exactly once.
+    // With a BLE connection every incoming CC can reach the app through two
+    // independent delivery paths: BleMidiManager's parsed CC flow (Matrix) and the
+    // receiver forwarded by the shared manager to Song View. The same tuple inside
+    // a short window is therefore handled exactly once.
     private const val FEEDBACK_DEDUP_WINDOW_MS = 100L
     private val feedbackHandler = Handler(Looper.getMainLooper())
 

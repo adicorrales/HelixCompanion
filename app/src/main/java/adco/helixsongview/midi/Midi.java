@@ -34,6 +34,10 @@ import adco.helixcompanion.midi.BleConnectionState;
 import adco.helixcompanion.midi.BleMidiConnectionListener;
 import adco.helixcompanion.midi.BleMidiManager;
 import adco.helixcompanion.midi.MidiSender;
+import adco.helixcompanion.midi.UsbMidiConnectionListener;
+import adco.helixcompanion.midi.UsbMidiConnectionState;
+import adco.helixcompanion.midi.UsbMidiDeviceInfo;
+import adco.helixcompanion.midi.UsbMidiManager;
 import adco.helixsongview.R;
 import adco.helixsongview.interfaces.MainActivityInterface;
 
@@ -54,10 +58,18 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
     private final Activity activity;
     private final MainActivityInterface mainActivityInterface;
     private MidiInputReceiver pedalMidiReceiver;
+    // Receiver connected to this instance's local (USB) MIDI output port. It is kept
+    // separate from [pedalMidiReceiver] because Bluetooth MIDI belongs to the shared
+    // manager: attaching both paths delivered every incoming packet twice.
+    private MidiInputReceiver localPortReceiver;
     private BleMidiManager sharedBleMidiManager;
     private boolean sharedConnectionListenerRegistered;
     private BleMidiConnectionListener sharedBleConnectionListener;
     private String lastSharedConnectionSignature = null;
+    private UsbMidiManager sharedUsbMidiManager;
+    private boolean usbConnectionListenerRegistered;
+    private UsbMidiConnectionListener sharedUsbConnectionListener;
+    private String lastSharedUsbConnectionSignature = null;
     private final ShortHandMidi shortHandMidi;
     @SuppressWarnings({"FieldCanBeLocal","unused"})
     private final String TAG = "Midi";
@@ -87,13 +99,10 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
                 BleConnectionState.Connected connected = (BleConnectionState.Connected) state;
                 midiDeviceName = connected.getDeviceName();
                 midiDeviceAddress = connected.getAddress();
-                if (pedalMidiReceiver == null) {
-                    pedalMidiReceiver = new MidiInputReceiver(c);
-                }
-                BleMidiManager manager = getSharedBleMidiManager();
-                if (manager != null) {
-                    manager.addMidiReceiver(pedalMidiReceiver);
-                }
+                // Use the field directly: calling getSharedBleMidiManager() from inside
+                // this listener re-enters the registration and can recurse while the
+                // manager is reporting an already connected state.
+                attachSharedBleReceiver(sharedBleMidiManager);
                 if (readyListener != null) {
                     readyListener.onReady(null);
                 }
@@ -107,6 +116,36 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
                     : "0";
             if (!signature.equals(lastSharedConnectionSignature)) {
                 lastSharedConnectionSignature = signature;
+                mainActivityInterface.getMainHandler().post(() -> mainActivityInterface.refreshToolbarMenu());
+            }
+        };
+        sharedUsbConnectionListener = state -> {
+            boolean connectedNow = state instanceof UsbMidiConnectionState.Connected;
+            if (connectedNow) {
+                UsbMidiConnectionState.Connected connected = (UsbMidiConnectionState.Connected) state;
+                midiDeviceName = connected.getDeviceName();
+                midiDeviceAddress = connected.getManufacturer();
+                // Same single-owner rule as Bluetooth: the shared USB manager
+                // delivers feedback, so no local output port is connected.
+                attachSharedUsbReceiver(sharedUsbMidiManager);
+                if (readyListener != null) {
+                    readyListener.onReady(null);
+                }
+            } else if (state instanceof UsbMidiConnectionState.Disconnected) {
+                // Only clear the label when the session we are losing was USB;
+                // the listener is also invoked once with Disconnected when it is
+                // first registered, and that must not wipe a Bluetooth name.
+                if (lastSharedUsbConnectionSignature != null
+                        && lastSharedUsbConnectionSignature.startsWith("1:")) {
+                    midiDeviceName = "";
+                    midiDeviceAddress = "";
+                }
+            }
+            String signature = connectedNow
+                    ? "1:" + ((UsbMidiConnectionState.Connected) state).getDeviceName()
+                    : "0";
+            if (!signature.equals(lastSharedUsbConnectionSignature)) {
+                lastSharedUsbConnectionSignature = signature;
                 mainActivityInterface.getMainHandler().post(() -> mainActivityInterface.refreshToolbarMenu());
             }
         };
@@ -129,6 +168,20 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
             sharedConnectionListenerRegistered = true;
         }
         return sharedBleMidiManager;
+    }
+
+    private UsbMidiManager getSharedUsbMidiManager() {
+        if (sharedUsbMidiManager == null) {
+            Context applicationContext = c.getApplicationContext();
+            if (applicationContext instanceof HelixCompanionApplication) {
+                sharedUsbMidiManager = ((HelixCompanionApplication) applicationContext).getUsbMidiManager();
+            }
+        }
+        if (sharedUsbMidiManager != null && !usbConnectionListenerRegistered) {
+            sharedUsbMidiManager.addConnectionListener(sharedUsbConnectionListener);
+            usbConnectionListenerRegistered = true;
+        }
+        return sharedUsbMidiManager;
     }
 
     // If we change load in a profile, this is called
@@ -470,12 +523,17 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
             // Single source of truth for Bluetooth MIDI (shared with the Matrix Mixer).
             return true;
         }
+        UsbMidiManager usbManager = getSharedUsbMidiManager();
+        if (usbManager != null && usbManager.isConnected()) {
+            // USB is shared with the Matrix Mixer too.
+            return true;
+        }
         if (useDirectGatt && activeBluetoothGatt != null && activeGattCharacteristic != null) {
             return true;
         }
-        // Local session (USB or legacy fallback). Only report it while Android still
-        // exposes the device: a closed/released Bluetooth device used to keep the
-        // toolbar showing "Connected" after the WIDI was switched off.
+        // Legacy local session. Only report it while Android still exposes the
+        // device: a closed/released Bluetooth device used to keep the toolbar
+        // showing "Connected" after the WIDI was switched off.
         return midiDevice != null && midiInputPort != null && isLocalMidiDeviceStillAvailable();
     }
 
@@ -517,6 +575,15 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
         return midiManager;
     }
 
+    /** USB devices exposed by the shared manager (TYPE_USB only). */
+    public List<UsbMidiDeviceInfo> getUsbMidiDevices() {
+        UsbMidiManager manager = getSharedUsbMidiManager();
+        if (manager == null) {
+            return Collections.emptyList();
+        }
+        return manager.refreshAvailableDevices();
+    }
+
     @SuppressWarnings("unused")
     public MidiInputPort getMidiInputPort() {
         return midiInputPort;
@@ -528,12 +595,22 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
     }
 
     public String getMidiDeviceName() {
+        UsbMidiManager usbManager = getSharedUsbMidiManager();
+        if (usbManager != null && usbManager.isConnected()) {
+            String usbName = usbManager.connectedDeviceName();
+            if (usbName != null && !usbName.isEmpty()) return usbName;
+        }
         if (midiDeviceName != null && !midiDeviceName.isEmpty()) return midiDeviceName;
         BleMidiManager sharedManager = getSharedBleMidiManager();
         return sharedManager != null ? sharedManager.connectedDeviceName() : midiDeviceName;
     }
 
     public String getMidiDeviceAddress() {
+        UsbMidiManager usbManager = getSharedUsbMidiManager();
+        if (usbManager != null && usbManager.isConnected()) {
+            String usbManufacturer = usbManager.connectedDeviceManufacturer();
+            if (usbManufacturer != null && !usbManufacturer.isEmpty()) return usbManufacturer;
+        }
         if (midiDeviceAddress != null && !midiDeviceAddress.isEmpty()) return midiDeviceAddress;
         BleMidiManager sharedManager = getSharedBleMidiManager();
         return sharedManager != null ? sharedManager.connectedDeviceAddress() : midiDeviceAddress;
@@ -559,6 +636,47 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
         this.midiDevice = midiDevice;
         if (mainActivityInterface != null) {
             mainActivityInterface.getMainHandler().post(() -> mainActivityInterface.refreshToolbarMenu());
+        }
+    }
+
+    /**
+     * Connect a USB MIDI device through the process wide shared manager so the
+     * Matrix Mixer can use the same session. The legacy local open is kept only
+     * for builds without the shared manager.
+     */
+    @RequiresApi(api = Build.VERSION_CODES.M)
+    public void connectUsbDevice(MidiDeviceInfo deviceInfo) {
+        if (deviceInfo == null) {
+            return;
+        }
+        UsbMidiManager manager = getSharedUsbMidiManager();
+        if (manager != null) {
+            manager.connect(deviceInfo);
+            return;
+        }
+
+        Log.w(TAG, "Shared USB MIDI manager unavailable; using the legacy local open");
+        if (midiManager == null) {
+            setMidiManager((MidiManager) c.getSystemService(Context.MIDI_SERVICE));
+        }
+        if (midiManager == null) {
+            mainActivityInterface.getShowToast().doIt(c.getString(R.string.midi_error));
+            return;
+        }
+        try {
+            midiManager.openDevice(deviceInfo, device -> {
+                if (device == null) {
+                    return;
+                }
+                setMidiDevice(device);
+                initializePortsAndListener(getMidiInput());
+                if (readyListener != null) {
+                    readyListener.onReady(device);
+                }
+            }, null);
+        } catch (Exception e) {
+            e.printStackTrace();
+            mainActivityInterface.getShowToast().doIt(c.getString(R.string.midi_error));
         }
     }
 
@@ -822,16 +940,13 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
     }
 
     /**
-     * {@link MidiSender.Fallback}: refresh the port state before every send
-     * (USB ports are opened lazily) and tell the gateway when this instance
-     * has to write the message itself.
+     * {@link MidiSender.Fallback}: the only local transport left is direct GATT.
+     * USB and Bluetooth are shared sessions, so they must be reached through the
+     * gateway instead of this instance.
      */
     @Override
     public boolean prefersLocalTransport() {
-        if (midiDevice!=null && midiOutputPort==null) {
-            tryToGetPorts();
-        }
-        return useDirectGatt || midiInputPort != null;
+        return useDirectGatt && activeGattCharacteristic != null && activeBluetoothGatt != null;
     }
 
     /** {@link MidiSender.Fallback}: direct GATT or local USB port, never BLE. */
@@ -1142,11 +1257,15 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
     public void disconnectDevice() {
         BleMidiManager sharedManager = getSharedBleMidiManager();
         if (sharedManager != null) {
-            if (pedalMidiReceiver != null) {
-                sharedManager.removeMidiReceiver(pedalMidiReceiver);
-            }
+            detachSharedBleReceiver();
             sharedManager.disconnect();
         }
+        UsbMidiManager usbManager = getSharedUsbMidiManager();
+        if (usbManager != null) {
+            detachSharedUsbReceiver();
+            usbManager.disconnect();
+        }
+        detachLocalPortReceiver();
         clearMidiSession();
         unregisterBondReceiver();
         // Keep the Bluetooth pairing. Disconnecting MIDI should not force the user
@@ -1180,14 +1299,8 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
         }
 
         // 2. Disconnect listener and close the output port if open
+        detachLocalPortReceiver();
         if (midiOutputPort != null) {
-            if (pedalMidiReceiver != null) {
-                try {
-                    midiOutputPort.disconnect(pedalMidiReceiver);
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            }
             try {
                 midiOutputPort.close();
             } catch (Exception e) {
@@ -1224,55 +1337,121 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
         unregisterBondReceiver();
         BleMidiManager sharedManager = getSharedBleMidiManager();
         if (sharedManager != null) {
-            if (pedalMidiReceiver != null) {
-                sharedManager.removeMidiReceiver(pedalMidiReceiver);
-            }
+            detachSharedBleReceiver();
             sharedManager.disconnect();
             if (sharedConnectionListenerRegistered) {
                 sharedManager.removeConnectionListener(sharedBleConnectionListener);
                 sharedConnectionListenerRegistered = false;
             }
         }
+        // USB belongs to the shared manager and may outlive this activity (the
+        // Matrix Mixer keeps using it). Only drop this instance's receiver so it
+        // does not keep posting feedback after the activity is destroyed.
+        detachSharedUsbReceiver();
+        if (sharedUsbMidiManager != null && usbConnectionListenerRegistered) {
+            sharedUsbMidiManager.removeConnectionListener(sharedUsbConnectionListener);
+            usbConnectionListenerRegistered = false;
+        }
+        detachLocalPortReceiver();
         clearMidiSession();
         bluetoothDevice = null;
     }
 
     @RequiresApi(api = Build.VERSION_CODES.M)
     public void enableMidiListener() {
-        BleMidiManager sharedManager = getSharedBleMidiManager();
-        if (sharedManager != null && sharedManager.isConnected()) {
-            if (pedalMidiReceiver == null) {
-                pedalMidiReceiver = new MidiInputReceiver(c);
-            }
-            sharedManager.addMidiReceiver(pedalMidiReceiver);
+        // USB and Bluetooth MIDI both belong to the process wide shared managers
+        // (helixcompanion). A single owner per transport avoids the "double MIDI
+        // thru" that appeared when Song View also connected the local port.
+        UsbMidiManager usbManager = getSharedUsbMidiManager();
+        if (usbManager != null && usbManager.isConnected()) {
+            attachSharedUsbReceiver(usbManager);
             return;
         }
+
+        BleMidiManager sharedManager = getSharedBleMidiManager();
+        if (sharedManager != null) {
+            attachSharedBleReceiver(sharedManager);
+            return;
+        }
+
+        // Last resort: no shared manager available in this build.
         if (midiDevice != null && midiOutputPort != null) {
-            pedalMidiReceiver = new MidiInputReceiver(c);
-            try {
-                midiOutputPort.connect(pedalMidiReceiver);
-            } catch (Exception e) {
-                e.printStackTrace();
-                pedalMidiReceiver = null;
+            if (localPortReceiver == null) {
+                localPortReceiver = new MidiInputReceiver(c);
+                try {
+                    midiOutputPort.connect(localPortReceiver);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    localPortReceiver = null;
+                }
             }
         } else {
             mainActivityInterface.getShowToast().doIt(c.getString(R.string.midi_error));
         }
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.M)
-    public void disableMidiListener() {
-        BleMidiManager sharedManager = getSharedBleMidiManager();
-        if (sharedManager != null && pedalMidiReceiver != null) {
-            sharedManager.removeMidiReceiver(pedalMidiReceiver);
+    /**
+     * Register the feedback receiver with the shared BLE manager. Every other
+     * delivery path is detached first: only one transport can feed the receiver,
+     * or the same packet would be handled twice.
+     */
+    private void attachSharedBleReceiver(BleMidiManager manager) {
+        if (manager == null) {
+            return;
         }
-        if (midiDevice != null && midiOutputPort != null && pedalMidiReceiver != null) {
+        detachSharedUsbReceiver();
+        detachLocalPortReceiver();
+        if (pedalMidiReceiver == null) {
+            pedalMidiReceiver = new MidiInputReceiver(c);
+        }
+        // CopyOnWriteArraySet: registering the same instance twice is a no-op.
+        manager.addMidiReceiver(pedalMidiReceiver);
+    }
+
+    private void detachSharedBleReceiver() {
+        if (sharedBleMidiManager != null && pedalMidiReceiver != null) {
+            sharedBleMidiManager.removeMidiReceiver(pedalMidiReceiver);
+        }
+    }
+
+    /** Register the feedback receiver with the shared USB manager. */
+    private void attachSharedUsbReceiver(UsbMidiManager manager) {
+        if (manager == null) {
+            return;
+        }
+        detachSharedBleReceiver();
+        detachLocalPortReceiver();
+        if (pedalMidiReceiver == null) {
+            pedalMidiReceiver = new MidiInputReceiver(c);
+        }
+        manager.addMidiReceiver(pedalMidiReceiver);
+    }
+
+    private void detachSharedUsbReceiver() {
+        if (sharedUsbMidiManager != null && pedalMidiReceiver != null) {
+            sharedUsbMidiManager.removeMidiReceiver(pedalMidiReceiver);
+        }
+    }
+
+    private void detachLocalPortReceiver() {
+        if (localPortReceiver == null) {
+            return;
+        }
+        if (midiOutputPort != null) {
             try {
-                midiOutputPort.disconnect(pedalMidiReceiver);
+                midiOutputPort.disconnect(localPortReceiver);
             } catch (Exception e) {
-                e.printStackTrace();
+                Log.w(TAG, "Unable to detach the local MIDI listener", e);
             }
         }
+        localPortReceiver = null;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.M)
+    public void disableMidiListener() {
+        detachSharedBleReceiver();
+        detachSharedUsbReceiver();
+        detachLocalPortReceiver();
     }
 
     public void buildSongMidiMessages() {
@@ -1674,6 +1853,11 @@ public class Midi implements MidiSender.Fallback, BleConnectionHost {
         }
         BleMidiManager sharedManager = getSharedBleMidiManager();
         if (sharedManager != null && sharedManager.isConnected()) {
+            return;
+        }
+        // USB is a shared transport too: do not start a second session.
+        UsbMidiManager usbManager = getSharedUsbMidiManager();
+        if (usbManager != null && usbManager.isConnected()) {
             return;
         }
 

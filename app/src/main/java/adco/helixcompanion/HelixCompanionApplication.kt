@@ -4,11 +4,22 @@ import android.app.Application
 import adco.helixcompanion.midi.BleMidiManager
 import adco.helixcompanion.midi.MidiSender
 import adco.helixcompanion.midi.TransportManager
+import adco.helixcompanion.midi.UsbMidiManager
 
-/** Process-wide owner for the app's single BLE MIDI session. */
+/**
+ * Process-wide owner for the app's single MIDI sessions.
+ *
+ * Both Bluetooth and USB MIDI are shared resources: Song View is where the user
+ * picks the device, but the Matrix Mixer receives feedback from the same
+ * sessions and can send through the same gateway.
+ */
 class HelixCompanionApplication : Application() {
     val bleMidiManager: BleMidiManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         BleMidiManager(this)
+    }
+
+    val usbMidiManager: UsbMidiManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        UsbMidiManager(this)
     }
 
     override fun onCreate() {

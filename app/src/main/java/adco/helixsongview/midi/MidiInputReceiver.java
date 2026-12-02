@@ -180,10 +180,10 @@ public class MidiInputReceiver extends MidiReceiver {
                     msbChosen = data2;
 
                 } else if (messageType.equals("CC")) {
-                    // Control Change feedback echo from Helix
-                    mainActivityInterface.getMainHandler().post(() -> {
-                        mainActivityInterface.handleMidiFeedback(midiChannel, data1, data2);
-                    });
+                    // Control Change feedback echo from Helix.
+                    // Already delivered to TransportManager by the global CC block
+                    // above; posting it again here made every CC on the song channel
+                    // reach the feedback handler twice.
 
                 } else if (messageType.equals("PC") || songSelect) {
                     // We have received the PC song number and may also have the MSB chosen - song chosen

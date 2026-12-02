@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import adco.helixcompanion.midi.BleConnectionState
+import adco.helixcompanion.midi.UsbMidiConnectionState
 import adco.helixmidimixer.ui.components.ChannelStripsRow
 import adco.helixmidimixer.ui.components.MatrixTopBar
 import adco.helixmidimixer.ui.components.TransportBar
@@ -60,6 +62,17 @@ fun HelixStadiumMixerScreen(
     val channelVisibilities by viewModel.channelVisibilities.collectAsStateWithLifecycle()
     val bleConnectionState by viewModel.bleConnectionState.collectAsStateWithLifecycle()
     val scannedDevices by viewModel.scannedDevices.collectAsStateWithLifecycle()
+    val usbConnectionState by viewModel.usbConnectionState.collectAsStateWithLifecycle()
+    val usbDevices by viewModel.usbDevices.collectAsStateWithLifecycle()
+
+    // One indicator for the whole app: USB is also a shared MIDI session, so the
+    // toolbar must not claim there is no connection when only USB is active.
+    val midiIndicatorState = if (usbConnectionState is UsbMidiConnectionState.Connected) {
+        val usb = usbConnectionState as UsbMidiConnectionState.Connected
+        BleConnectionState.Connected(usb.deviceName ?: "USB MIDI", "USB")
+    } else {
+        bleConnectionState
+    }
     val autoReconnectEnabled by viewModel.autoReconnectEnabled.collectAsStateWithLifecycle()
     val windowSettings by viewModel.mixerWindowSettings.collectAsStateWithLifecycle()
 
@@ -104,7 +117,7 @@ fun HelixStadiumMixerScreen(
             MatrixTopBar(
                 selectedGroup = selectedGroup,
                 onOutputGroupSelected = { group -> viewModel.selectOutputGroup(group) },
-                bleConnectionState = bleConnectionState,
+                bleConnectionState = midiIndicatorState,
                 onOpenSongView = {
                     // Keep the shared BLE session alive: both features use the same
                     // BleMidiManager in this process. Disconnecting here was a leftover
@@ -112,7 +125,7 @@ fun HelixStadiumMixerScreen(
                     // Song View without MIDI when coming back from the mixer.
                     launchHelixSongView(context)
                 },
-                onOpenBleDialog = { showBleDialog = true },
+                onOpenBleDialog = { viewModel.refreshUsbDevices(); showBleDialog = true },
                 onOpenCcDialog = { showCcDialog = true },
                 modifier = Modifier.padding(start = marginToolbarLeftDp, end = marginToolbarRightDp)
             )
@@ -175,8 +188,14 @@ fun HelixStadiumMixerScreen(
             onSafetyStop = {
                 viewModel.stopBleScan()
                 viewModel.disconnectBleDevice()
+                viewModel.disconnectUsbDevice()
             },
-            onDismiss = { showBleDialog = false }
+            onDismiss = { showBleDialog = false },
+            usbConnectionState = usbConnectionState,
+            usbDevices = usbDevices,
+            onRefreshUsb = { viewModel.refreshUsbDevices() },
+            onConnectUsbDevice = { device -> viewModel.connectUsbDevice(device) },
+            onDisconnectUsb = { viewModel.disconnectUsbDevice() }
         )
     }
 

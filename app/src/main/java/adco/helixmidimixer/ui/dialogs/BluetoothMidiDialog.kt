@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import adco.helixcompanion.midi.BleConnectionState
 import adco.helixcompanion.midi.BleDeviceInfo
+import adco.helixcompanion.midi.UsbMidiConnectionState
+import adco.helixcompanion.midi.UsbMidiDeviceInfo
 import adco.helixmidimixer.ui.theme.HelixBackground
 import adco.helixmidimixer.ui.theme.HelixBadgeBg
 import adco.helixmidimixer.ui.theme.HelixCardBorder
@@ -76,7 +79,12 @@ fun BluetoothMidiDialog(
     onConnectDevice: (BleDeviceInfo) -> Unit,
     onDisconnect: () -> Unit,
     onSafetyStop: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    usbConnectionState: UsbMidiConnectionState = UsbMidiConnectionState.Disconnected,
+    usbDevices: List<UsbMidiDeviceInfo> = emptyList(),
+    onRefreshUsb: () -> Unit = {},
+    onConnectUsbDevice: (UsbMidiDeviceInfo) -> Unit = {},
+    onDisconnectUsb: () -> Unit = {}
 ) {
     val blePermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         listOf(
@@ -128,7 +136,7 @@ fun BluetoothMidiDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "BLE MIDI & WIDI Master",
+                            text = "MIDI Connection (BLE / USB)",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = HelixTextPrimary
@@ -177,7 +185,7 @@ fun BluetoothMidiDialog(
                             )
                         )
                         Text(
-                            text = "Disconnects the shared WIDI MIDI session",
+                            text = "Disconnects the shared MIDI session",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = Color.White.copy(alpha = 0.8f)
                             )
@@ -312,6 +320,17 @@ fun BluetoothMidiDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // USB MIDI shares the same process-wide session as the Song View.
+                UsbMidiSection(
+                    connectionState = usbConnectionState,
+                    devices = usbDevices,
+                    onRefresh = onRefreshUsb,
+                    onConnect = onConnectUsbDevice,
+                    onDisconnect = onDisconnectUsb
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -573,6 +592,219 @@ private fun DeviceItemRow(
                     ) {
                         Text("Connect", fontSize = 11.sp)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsbMidiSection(
+    connectionState: UsbMidiConnectionState,
+    devices: List<UsbMidiDeviceInfo>,
+    onRefresh: () -> Unit,
+    onConnect: (UsbMidiDeviceInfo) -> Unit,
+    onDisconnect: () -> Unit
+) {
+    val connected = connectionState as? UsbMidiConnectionState.Connected
+    val statusText = when (connectionState) {
+        is UsbMidiConnectionState.Connected ->
+            "Connected to ${connectionState.deviceName ?: "USB MIDI device"}"
+        is UsbMidiConnectionState.Connecting ->
+            "Connecting to ${connectionState.deviceName ?: "USB MIDI device"}..."
+        is UsbMidiConnectionState.Error -> connectionState.message
+        UsbMidiConnectionState.Disconnected -> "No USB MIDI session"
+    }
+    val statusColor = when (connectionState) {
+        is UsbMidiConnectionState.Connected -> HelixGreenPrimary
+        is UsbMidiConnectionState.Connecting -> Color(0xFFECC94B)
+        is UsbMidiConnectionState.Error -> Color(0xFFE53E3E)
+        UsbMidiConnectionState.Disconnected -> HelixTextSecondary
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, HelixCardBorder, RoundedCornerShape(8.dp)),
+        shape = RoundedCornerShape(8.dp),
+        colors = CardDefaults.cardColors(containerColor = HelixBadgeBg)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Usb,
+                        contentDescription = "USB MIDI",
+                        tint = statusColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "USB MIDI (${devices.size})",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = HelixTextPrimary
+                            )
+                        )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = statusColor,
+                                fontSize = 10.sp
+                            )
+                        )
+                    }
+                }
+
+                if (connected != null) {
+                    Button(
+                        onClick = onDisconnect,
+                        shape = RoundedCornerShape(6.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9B2C2C)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        Text("Disconnect", fontSize = 11.sp)
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clickable(onClick = onRefresh)
+                            .padding(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh USB devices",
+                            tint = HelixGreenPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Refresh",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = HelixGreenPrimary
+                            )
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (devices.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(HelixBackground)
+                        .border(0.5.dp, HelixCardBorder, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No USB MIDI devices found. Connect one and tap Refresh.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = HelixTextSecondary)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(130.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(items = devices, key = { it.id }) { deviceInfo ->
+                        UsbDeviceItemRow(
+                            deviceInfo = deviceInfo,
+                            isCurrentlyConnected = connected?.deviceId == deviceInfo.id,
+                            onConnect = { onConnect(deviceInfo) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsbDeviceItemRow(
+    deviceInfo: UsbMidiDeviceInfo,
+    isCurrentlyConnected: Boolean,
+    onConnect: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .border(0.5.dp, HelixCardBorder, RoundedCornerShape(8.dp)),
+        shape = RoundedCornerShape(8.dp),
+        colors = CardDefaults.cardColors(containerColor = HelixBackground)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Usb,
+                    contentDescription = null,
+                    tint = HelixTextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = deviceInfo.name,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = HelixTextPrimary
+                        )
+                    )
+                    Text(
+                        text = deviceInfo.manufacturer.ifBlank { "USB MIDI device" },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = HelixTextSecondary,
+                            fontSize = 10.sp
+                        )
+                    )
+                }
+            }
+
+            if (isCurrentlyConnected) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Connected",
+                    tint = HelixGreenPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            } else {
+                Button(
+                    onClick = onConnect,
+                    shape = RoundedCornerShape(6.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = HelixGreenHeader),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(30.dp)
+                ) {
+                    Text("Connect", fontSize = 11.sp)
                 }
             }
         }

@@ -28,8 +28,8 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val repo = DataStoreRepository(applicationContext.helixDataStore, applicationContext)
-                val bleManager = (application as HelixCompanionApplication).bleMidiManager
-                return MainViewModel(repo, bleManager) as T
+                val app = application as HelixCompanionApplication
+                return MainViewModel(repo, app.bleMidiManager, app.usbMidiManager) as T
             }
         }
     }

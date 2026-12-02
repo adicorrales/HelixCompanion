@@ -33,6 +33,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.fragment.app.Fragment;
 
+import adco.helixcompanion.midi.UsbMidiDeviceInfo;
 import adco.helixsongview.R;
 import adco.helixsongview.customviews.ExposedDropDownArrayAdapter;
 import adco.helixsongview.customviews.MyMaterialSimpleTextView;
@@ -268,8 +269,7 @@ public class MidiFragment extends Fragment {
         myView.midiInput.setOnCheckedChangeListener(((buttonView, isChecked) -> {
             mainActivityInterface.getPreferences().setMyPreferenceBoolean("midiInput", isChecked);
             mainActivityInterface.getMidi().setMidiInput(isChecked);
-            if (isChecked && mainActivityInterface.getMidi().hasActiveConnection() &&
-                mainActivityInterface.getMidi().getMidiInputPort() != null) {
+            if (isChecked && mainActivityInterface.getMidi().hasActiveConnection()) {
                 mainActivityInterface.getMidi().enableMidiListener();
             } else {
                 mainActivityInterface.getMidi().disableMidiListener();
@@ -328,32 +328,18 @@ public class MidiFragment extends Fragment {
     private void startScanUSB() {
 
         if (mainActivityInterface.getMidi().getMidiManager() != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                usbMidiDevices = mainActivityInterface.getMidi().getMidiManager().getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM).toArray(new MidiDeviceInfo[0]);
-            } else {
-                usbMidiDevices = mainActivityInterface.getMidi().getMidiManager().getDevices();
-            }
+            // Use the shared manager's list so only real USB devices are shown
+            // (getDevices() also returns Bluetooth/virtual MIDI devices).
+            List<UsbMidiDeviceInfo> sharedUsbDevices =
+                    mainActivityInterface.getMidi().getUsbMidiDevices();
+            usbMidiDevices = new MidiDeviceInfo[sharedUsbDevices.size()];
             usbNames = new ArrayList<>();
             usbManufact = new ArrayList<>();
-            for (MidiDeviceInfo md : usbMidiDevices) {
-                String manuf = unknown_string;
-                String device = unknown_string;
-                try {
-                    device = md.getProperties().getString(MidiDeviceInfo.PROPERTY_NAME);
-                    manuf = md.getProperties().getString(MidiDeviceInfo.PROPERTY_MANUFACTURER);
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-                if (device != null) {
-                    usbNames.add(device);
-                } else {
-                    usbNames.add(unknown_string);
-                }
-                if (manuf != null) {
-                    usbManufact.add(manuf);
-                } else {
-                    usbManufact.add(unknown_string);
-                }
+            for (int i = 0; i < sharedUsbDevices.size(); i++) {
+                UsbMidiDeviceInfo deviceInfo = sharedUsbDevices.get(i);
+                usbMidiDevices[i] = deviceInfo.getInfo();
+                usbNames.add(deviceInfo.getName());
+                usbManufact.add(deviceInfo.getManufacturer());
             }
 
             displayProgressBar(false);
@@ -560,18 +546,15 @@ public class MidiFragment extends Fragment {
                                         Log.d(TAG,"usbNames("+i+"):"+usbNames.get(i)+"  manufacturer:"+usbManufact.get(i));
                                     }
                                     Log.d(TAG,"midiMgr:"+midiMgr);
-                                    // Handle USB devices normally
+                                    // USB MIDI is owned by the shared manager, so both
+                                    // Song View and the Matrix Mixer use the same session.
                                     if (midiMgr != null) {
                                         try {
-                                            midiMgr.openDevice(usbMidiDevices[finalX], device -> {
-                                                Log.d(TAG,"openDevice:"+device+"  "+device.getInfo());
-                                                mainActivityInterface.getMidi().setMidiDevice(device);
-                                                setupDevice(device);
-                                                selected.postDelayed(runnable, 1000);
-                                                mainActivityInterface.getMainHandler().post(() -> displayProgressBar(false));
-                                            }, null);
+                                            mainActivityInterface.getMidi().connectUsbDevice(usbMidiDevices[finalX]);
+                                            mainActivityInterface.getMainHandler().post(() -> displayProgressBar(false));
                                         } catch (Exception e) {
                                             e.printStackTrace();
+                                            mainActivityInterface.getMainHandler().post(() -> displayProgressBar(false));
                                         }
                                     }
                                 }
