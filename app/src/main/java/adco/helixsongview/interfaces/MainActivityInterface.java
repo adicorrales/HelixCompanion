@@ -247,6 +247,7 @@ public interface MainActivityInterface {
     void refreshSong();
     void loadSongFromSet(int position);
     void loadSongFromSet(int position, boolean sendMidi);
+    void loadSongFromSet(int position, boolean sendMidi, boolean closeDrawer);
     ExportActions getExportActions();
     Uri getImportUri();
     void setImportFilename(String importFilename);

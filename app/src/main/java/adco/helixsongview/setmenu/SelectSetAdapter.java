@@ -347,14 +347,17 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
         }
 
         if (!alreadyActive || mainActivityInterface.getCurrentSet().getCurrentSetSize() == 0) {
-            loadSelectedSet(selectedPosition, filename);
+            // A user-initiated set switch must also load a song when the song currently
+            // on screen is not part of the new set (otherwise the inline set highlights
+            // item 0 while the performance page still shows the previous set's song).
+            loadSelectedSet(selectedPosition, filename, true);
         }
     }
 
     public void loadSelectedSet(int position) {
         String filename = getFilenameForPosition(position);
         if (filename != null) {
-            loadSelectedSet(position, filename);
+            loadSelectedSet(position, filename, false);
         }
     }
 
@@ -370,7 +373,7 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
         }
     }
 
-    private void loadSelectedSet(int position, String filename) {
+    private void loadSelectedSet(int position, String filename, boolean loadFirstSongIfMissing) {
         mainActivityInterface.resetLastSentMidiSetIdx();
         long requestId = SET_LOAD_REQUEST.incrementAndGet();
         mainActivityInterface.getThreadPoolExecutor().execute(() -> {
@@ -405,16 +408,20 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
                 mainActivityInterface.getPreferences().setMyPreferenceInt("selectedSelectSetPosition", position);
 
                 int targetSongIndex = 0;
+                boolean songNeedsLoading = false;
                 Song activeSong = mainActivityInterface.getSong();
                 if (activeSong != null && activeSong.getFilename() != null && !activeSong.getFilename().isEmpty()) {
                     int foundIndex = mainActivityInterface.getSetActions().indexSongInSet(activeSong);
                     if (foundIndex >= 0) {
                         targetSongIndex = foundIndex;
                     } else {
+                        // The song on screen is not in the new set: fall back to the first item.
                         mainActivityInterface.getCurrentSet().setIndexSongInSet(0);
+                        songNeedsLoading = true;
                     }
                 } else {
                     mainActivityInterface.getCurrentSet().setIndexSongInSet(0);
+                    songNeedsLoading = true;
                 }
 
                 if (isHelixSetMode) {
@@ -435,6 +442,16 @@ public class SelectSetAdapter extends RecyclerView.Adapter<SelectSetViewHolder> 
                     mainActivityInterface.getSelectSetFragment().refreshSelectSetAdapter();
                 }
                 mainActivityInterface.updateSetList();
+
+                // Keep the performance page in sync with the inline highlight. Only a
+                // user-initiated switch loads here; the initial restore leaves the song
+                // chosen at startup untouched.
+                if (loadFirstSongIfMissing && songNeedsLoading &&
+                        mainActivityInterface.getCurrentSet().getCurrentSetSize() > 0) {
+                    // MIDI was already sent above, so this is a UI-only load. Keep the
+                    // set-selection drawer open so the user can continue browsing sets.
+                    mainActivityInterface.loadSongFromSet(0, false, false);
+                }
             });
         });
     }
