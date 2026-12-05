@@ -468,6 +468,10 @@ public class PerformanceFragment extends Fragment {
 
     // This stuff loads the song and prepares the views
     public void doSongLoad(String folder, String filename) {
+        doSongLoad(folder, filename, true);
+    }
+
+    public void doSongLoad(String folder, String filename, boolean closeDrawer) {
         // Guard against overlapping/reentrant song loads that can cause the wrong song to appear.
         // The request is not lost: it is queued and run as soon as the current load finishes
         // (latest request wins), so fast song switching still ends on the right song.
@@ -571,8 +575,8 @@ public class PerformanceFragment extends Fragment {
                 mainActivityInterface.setHighlightChangeAllowed(false);
 
                 doSongLoadStartTime = System.currentTimeMillis();
-                if (mainActivityInterface.getWhattodo()==null ||
-                        !mainActivityInterface.getWhattodo().equals("pendingLoadSet")) {
+                if (closeDrawer && (mainActivityInterface.getWhattodo()==null ||
+                        !mainActivityInterface.getWhattodo().equals("pendingLoadSet"))) {
                     mainActivityInterface.closeDrawer(true);
                 }
                 mainActivityInterface.setWhattodo("");

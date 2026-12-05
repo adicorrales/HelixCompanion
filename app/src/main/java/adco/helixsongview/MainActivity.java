@@ -3415,6 +3415,12 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
 
     @Override
     public void doSongLoad(String folder, String filename, boolean closeDrawer) {
+        // Menu song selections keep the historical behaviour of always closing the drawer.
+        doSongLoad(folder, filename, closeDrawer, true);
+    }
+
+    private void doSongLoad(String folder, String filename, boolean closeDrawer,
+                            boolean closeFragmentDrawer) {
         // IV - Close an open drawer and start song load after animate out
         int delay = 0;
         if (getMenuOpen() && closeDrawer) {
@@ -3427,7 +3433,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
             if (performanceValid()) {
                 // PerformanceFragment owns the serialized load queue. Do not mutate the
                 // globally visible Song here while an earlier request is still rendering.
-                performanceFragment.doSongLoad(folder, filename);
+                performanceFragment.doSongLoad(folder, filename, closeFragmentDrawer);
             } else {
                 // The new fragment needs the requested location before it is created.
                 if (folder != null && filename != null) {
@@ -3634,6 +3640,7 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
     private boolean currentlyLoadingSongFromSet = false;
     private int pendingSongFromSetPosition = -1;
     private boolean pendingSongFromSetSendMidi = true;
+    private boolean pendingSongFromSetCloseDrawer = true;
 
     @Override
     public void loadSongFromSet(int position) {
@@ -3642,21 +3649,27 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
 
     @Override
     public void loadSongFromSet(int position, boolean sendMidi) {
+        loadSongFromSet(position, sendMidi, true);
+    }
+
+    @Override
+    public void loadSongFromSet(int position, boolean sendMidi, boolean closeDrawer) {
         synchronized (setSongLoadLock) {
             if (currentlyLoadingSongFromSet) {
                 // Keep the newest request rather than dropping Next while set metadata is
                 // being resolved. The fragment also coalesces requests during rendering.
                 pendingSongFromSetPosition = position;
                 pendingSongFromSetSendMidi = sendMidi;
+                pendingSongFromSetCloseDrawer = closeDrawer;
                 Log.d(TAG, "loadSongFromSet queued position=" + position);
                 return;
             }
             currentlyLoadingSongFromSet = true;
         }
-        executeSongFromSetLoad(position, sendMidi);
+        executeSongFromSetLoad(position, sendMidi, closeDrawer);
     }
 
-    private void executeSongFromSetLoad(int position, boolean sendMidi) {
+    private void executeSongFromSetLoad(int position, boolean sendMidi, boolean closeDrawer) {
         getThreadPoolExecutor().execute(() -> {
             try {
                     if (position >= currentSet.getIndexSongInSet()) {
@@ -3802,23 +3815,25 @@ public class MainActivity extends AppCompatActivity implements MainActivityInter
                             songMenuFragment.removeFiltersFromLoadSong();
                         }
 
-                        doSongLoad(setFolder, setFilename, true);
+                        doSongLoad(setFolder, setFilename, closeDrawer, closeDrawer);
                     }
                 } catch (Exception e) {
                     Log.e(TAG, "Error loading song from set", e);
                 } finally {
                     int nextPosition;
                     boolean nextSendMidi;
+                    boolean nextCloseDrawer;
                     synchronized (setSongLoadLock) {
                         nextPosition = pendingSongFromSetPosition;
                         nextSendMidi = pendingSongFromSetSendMidi;
+                        nextCloseDrawer = pendingSongFromSetCloseDrawer;
                         pendingSongFromSetPosition = -1;
                         if (nextPosition < 0) {
                             currentlyLoadingSongFromSet = false;
                         }
                     }
                     if (nextPosition >= 0) {
-                        executeSongFromSetLoad(nextPosition, nextSendMidi);
+                        executeSongFromSetLoad(nextPosition, nextSendMidi, nextCloseDrawer);
                     }
                 }
             });
