@@ -12,6 +12,55 @@ if (localPropsFile.exists()) {
     localProps.load(new FileInputStream(localPropsFile))
 }
 
+// --- Detect Git Branch & Set Build Target ---
+def getCurrentGitBranch = { ->
+    try {
+        def headFile = rootProject.file(".git/HEAD")
+        if (headFile.exists()) {
+            def content = headFile.text.trim()
+            if (content.startsWith("ref: ")) {
+                def refPath = content.substring(5).trim()
+                return refPath.substring(refPath.lastIndexOf("/") + 1)
+            } else if (content.length() > 0) {
+                return content.substring(0, Math.min(content.length(), 7))
+            }
+        }
+    } catch (Exception ignored) {}
+
+    try {
+        def stdout = new ByteArrayOutputStream()
+        exec {
+            commandLine 'cmd', '/c', 'git', 'rev-parse', '--abbrev-ref', 'HEAD'
+            workingDir rootProject.rootDir
+            standardOutput = stdout
+            ignoreExitValue = true
+        }
+        def branch = stdout.toString().trim()
+        if (branch && branch != "unknown") return branch
+    } catch (Exception ignored) {}
+
+    return "unknown"
+}
+
+def currentBranch = getCurrentGitBranch()
+println("🌱 Git Branch detected: ${currentBranch}")
+
+// Set default task based on branch: 'main' -> release, 'development' -> debug
+defaultTasks(currentBranch.toLowerCase() in ["main", "master"] ? 'assembleRelease' : 'assembleDebug')
+
+afterEvaluate {
+    def branch = currentBranch.toLowerCase()
+    if (branch in ["main", "master"]) {
+        tasks.matching { it.name == "assembleDebug" }.configureEach {
+            dependsOn("assembleRelease")
+        }
+    } else if (branch.contains("dev") || branch.contains("development")) {
+        tasks.matching { it.name == "assembleRelease" }.configureEach {
+            dependsOn("assembleDebug")
+        }
+    }
+}
+
 
 
 android {
