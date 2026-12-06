@@ -43,24 +43,29 @@ def getCurrentGitBranch = { ->
 }
 
 def currentBranch = getCurrentGitBranch()
-println("🌱 Git Branch detected: ${currentBranch}")
+def isMainBranch = currentBranch.toLowerCase() in ["main", "master"]
+println("🌱 Git Branch detected: ${currentBranch} (isMainBranch = ${isMainBranch})")
 
 // Set default task based on branch: 'main' -> release, 'development' -> debug
-defaultTasks(currentBranch.toLowerCase() in ["main", "master"] ? 'assembleRelease' : 'assembleDebug')
+defaultTasks(isMainBranch ? 'assembleRelease' : 'assembleDebug')
 
 afterEvaluate {
-    def branch = currentBranch.toLowerCase()
-    if (branch in ["main", "master"]) {
+    if (isMainBranch) {
         tasks.matching { it.name == "assembleDebug" }.configureEach {
             dependsOn("assembleRelease")
         }
-    } else if (branch.contains("dev") || branch.contains("development")) {
+        tasks.matching { it.name == "installDebug" }.configureEach {
+            dependsOn("installRelease")
+        }
+    } else {
         tasks.matching { it.name == "assembleRelease" }.configureEach {
             dependsOn("assembleDebug")
         }
+        tasks.matching { it.name == "installRelease" }.configureEach {
+            dependsOn("installDebug")
+        }
     }
 }
-
 
 
 android {
@@ -115,6 +120,7 @@ android {
 
     buildTypes {
         release {
+            isDefault = isMainBranch
             minifyEnabled = false
             //noinspection NotShrinkingResources
             shrinkResources = false
@@ -137,6 +143,7 @@ android {
             resValue "string", "app_name", "Helix Companion (Test)"
         }
         debug {
+            isDefault = !isMainBranch
             minifyEnabled = false
             //noinspection NotShrinkingResources
             shrinkResources = false
