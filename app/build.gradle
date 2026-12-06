@@ -45,8 +45,8 @@ android {
         targetSdk = 36
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
-        versionCode = 4
-        versionName = '0.2.0'
+        versionCode = 5
+        versionName = '5.0'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
 
