@@ -1,0 +1,3 @@
+# Git hooks run with `sh` on every OS, so they must keep LF line endings.
+.githooks/** text eol=lf
+version.properties text eol=lf

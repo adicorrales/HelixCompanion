@@ -12,6 +12,20 @@ if (localPropsFile.exists()) {
     localProps.load(new FileInputStream(localPropsFile))
 }
 
+// --- Auto-version: read versionCode / versionName from version.properties ---
+// Updated by .githooks/pre-commit:
+//   main/master -> MAJOR +1, MINOR = 0, VERSION_CODE +1
+//   development -> MINOR +1
+def appVersionProps = new Properties()
+def appVersionFile = rootProject.file("version.properties")
+if (!appVersionFile.exists()) {
+    throw new GradleException("version.properties not found at ${appVersionFile}")
+}
+appVersionFile.withInputStream { appVersionProps.load(it) }
+def appVersionCode = appVersionProps.getProperty("VERSION_CODE", "1").toInteger()
+def appVersionMajor = appVersionProps.getProperty("VERSION_MAJOR", "0").toInteger()
+def appVersionMinor = appVersionProps.getProperty("VERSION_MINOR", "0").toInteger()
+
 // --- Detect Git Branch & Set Build Target ---
 def getCurrentGitBranch = { ->
     try {
@@ -99,8 +113,8 @@ android {
         targetSdk = 36
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
-        versionCode = 5
-        versionName = '5.0'
+        versionCode = appVersionCode
+        versionName = "${appVersionMajor}.${appVersionMinor}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
 
