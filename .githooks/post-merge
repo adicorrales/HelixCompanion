@@ -1,0 +1,33 @@
+#!/bin/sh
+# ---------------------------------------------------------------------------
+# Runs after `git merge` / `git pull`.
+#
+# Git builds automatic merge commits from a tree prepared before the
+# pre-commit hook runs, so a hook cannot add the bump to the merge commit
+# itself. Instead we update version.properties here and create the small
+# version commit right after the merge (also covers fast-forward merges).
+# `--no-verify` avoids bumping twice via the pre-commit hook.
+# ---------------------------------------------------------------------------
+set -e
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+props="$root/version.properties"
+[ -f "$props" ] || exit 0
+
+# Same branch rules and one-bump-per-push tracking as pre-commit.
+sh "$root/.githooks/pre-commit"
+
+# Did the bump stage version.properties? If not, nothing to commit.
+if git diff --cached --quiet -- "$props"; then
+    exit 0
+fi
+
+read_key() {
+    sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$2" | head -n 1 | tr -d ' \t\r'
+}
+major=$(read_key VERSION_MAJOR "$props")
+minor=$(read_key VERSION_MINOR "$props")
+code=$(read_key VERSION_CODE "$props")
+
+git commit -q --no-verify -m "chore(version): ${major}.${minor} (${code})"
+printf '🔖 Auto-version commit created: %s.%s (%s)\n' "$major" "$minor" "$code"
