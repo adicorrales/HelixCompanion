@@ -28,6 +28,17 @@ data class MixerWindowSettings(
     val marginBottomPx: Int = 0
 )
 
+/**
+ * Channels shown by default in the quick Matrix view:
+ * Home (volume CC11), Song (CC16), USB In (CC27) and BT In (CC28).
+ */
+val DEFAULT_QUICK_MATRIX_CHANNELS = listOf(0, 5, 16, 17)
+
+data class QuickMatrixSettings(
+    val group: OutputGroup = OutputGroup.OUTPUT_1_4,
+    val channelIndices: List<Int> = DEFAULT_QUICK_MATRIX_CHANNELS
+)
+
 class DataStoreRepository(
     private val dataStore: DataStore<Preferences>,
     private val context: Context
@@ -74,11 +85,29 @@ class DataStoreRepository(
         private val SELECTED_GROUP_KEY: Preferences.Key<String> =
             stringPreferencesKey("selected_output_group")
 
+        private val QUICK_MATRIX_GROUP_KEY: Preferences.Key<String> =
+            stringPreferencesKey("quick_matrix_group")
+
+        private val QUICK_MATRIX_CHANNELS_KEY: Preferences.Key<String> =
+            stringPreferencesKey("quick_matrix_channels")
+
         private val AUTO_RECONNECT_BLE_KEY: Preferences.Key<Boolean> =
             booleanPreferencesKey("auto_reconnect_ble")
 
         private val LAST_BLE_DEVICE_ADDRESS_KEY: Preferences.Key<String> =
             stringPreferencesKey("last_ble_device_address")
+
+        const val QUICK_MATRIX_MAX_CHANNELS = 6
+
+        /** Keeps the hardware order, removes duplicates and enforces 1..6 channels. */
+        fun sanitiseQuickChannels(indices: List<Int>): List<Int> {
+            return indices
+                .filter { it in 0..18 }
+                .distinct()
+                .sorted()
+                .take(QUICK_MATRIX_MAX_CHANNELS)
+                .ifEmpty { DEFAULT_QUICK_MATRIX_CHANNELS }
+        }
     }
 
     // --- Selected Output Group ---
@@ -92,6 +121,41 @@ class DataStoreRepository(
     suspend fun saveSelectedGroup(group: OutputGroup) {
         dataStore.edit { prefs ->
             prefs[SELECTED_GROUP_KEY] = group.name
+        }
+    }
+
+    // --- Quick Matrix page-button view ---
+    fun getQuickMatrixSettings(): Flow<QuickMatrixSettings> {
+        return dataStore.data.map { prefs ->
+            val group = prefs[QUICK_MATRIX_GROUP_KEY]
+                ?.let { runCatching { OutputGroup.valueOf(it) }.getOrNull() }
+                ?: OutputGroup.OUTPUT_1_4
+            val rawChannels = prefs[QUICK_MATRIX_CHANNELS_KEY]
+            val parsed = rawChannels
+                ?.split(',')
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?: emptyList()
+            QuickMatrixSettings(group, sanitiseQuickChannels(parsed))
+        }
+    }
+
+    suspend fun saveQuickMatrixGroup(group: OutputGroup) {
+        dataStore.edit { prefs ->
+            prefs[QUICK_MATRIX_GROUP_KEY] = group.name
+        }
+    }
+
+    suspend fun saveQuickMatrixChannels(indices: List<Int>) {
+        dataStore.edit { prefs ->
+            prefs[QUICK_MATRIX_CHANNELS_KEY] = sanitiseQuickChannels(indices).joinToString(",")
+        }
+    }
+
+    suspend fun saveQuickMatrixSettings(settings: QuickMatrixSettings) {
+        dataStore.edit { prefs ->
+            prefs[QUICK_MATRIX_GROUP_KEY] = settings.group.name
+            prefs[QUICK_MATRIX_CHANNELS_KEY] =
+                sanitiseQuickChannels(settings.channelIndices).joinToString(",")
         }
     }
 
@@ -175,6 +239,22 @@ class DataStoreRepository(
     fun getChannelName(group: OutputGroup, channelIndex: Int): Flow<String?> {
         return dataStore.data.map { prefs ->
             prefs[channelNameKey(group, channelIndex)]
+        }
+    }
+
+    /** Custom names for every group/channel, keyed by "GROUP_index". */
+    fun getChannelNames(): Flow<Map<String, String>> {
+        return dataStore.data.map { prefs ->
+            val names = mutableMapOf<String, String>()
+            for (group in OutputGroup.entries) {
+                for (ch in 0..18) {
+                    val name = prefs[channelNameKey(group, ch)]
+                    if (!name.isNullOrBlank()) {
+                        names["${group.name}_$ch"] = name
+                    }
+                }
+            }
+            names
         }
     }
 

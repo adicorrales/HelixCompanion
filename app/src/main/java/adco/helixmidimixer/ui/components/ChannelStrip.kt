@@ -89,19 +89,27 @@ fun ChannelStrip(
     isSongChannelsExpanded: Boolean = true,
     onToggleSongChannelsExpanded: ((Boolean) -> Unit)? = null,
     isCompact: Boolean = false,
+    showPan: Boolean = true,
+    forceGreenPalette: Boolean = false,
+    useGenericChannelIcon: Boolean = false,
+    allowLabelRename: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     // Determine category styling
-    val (bgTint, headerBg, borderTint, accentColor) = when (channelState.config.colorCategory) {
-        ChannelColorCategory.LIGHT_GREEN -> Quadruple(
-            HelixGreenTint, HelixGreenHeader, HelixGreenBorder, HelixGreenPrimary
-        )
-        ChannelColorCategory.LIGHT_SILVER -> Quadruple(
-            HelixSilverTint, HelixSilverHeader, HelixSilverBorder, HelixSilverPrimary
-        )
-        ChannelColorCategory.LIGHT_BLUE -> Quadruple(
-            HelixBlueTint, HelixBlueHeader, HelixBlueBorder, HelixBluePrimary
-        )
+    val (bgTint, headerBg, borderTint, accentColor) = if (forceGreenPalette) {
+        Quadruple(HelixGreenTint, HelixGreenHeader, HelixGreenBorder, HelixGreenPrimary)
+    } else {
+        when (channelState.config.colorCategory) {
+            ChannelColorCategory.LIGHT_GREEN -> Quadruple(
+                HelixGreenTint, HelixGreenHeader, HelixGreenBorder, HelixGreenPrimary
+            )
+            ChannelColorCategory.LIGHT_SILVER -> Quadruple(
+                HelixSilverTint, HelixSilverHeader, HelixSilverBorder, HelixSilverPrimary
+            )
+            ChannelColorCategory.LIGHT_BLUE -> Quadruple(
+                HelixBlueTint, HelixBlueHeader, HelixBlueBorder, HelixBluePrimary
+            )
+        }
     }
 
     // Format Pan text display
@@ -144,7 +152,7 @@ fun ChannelStrip(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = getChannelHeaderTag(channelState),
+                        text = channelState.headerTag,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
@@ -180,38 +188,40 @@ fun ChannelStrip(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 2. Pan / Balance Control Button Box
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(HelixBadgeBg)
-                    .border(0.5.dp, HelixCardBorder, RoundedCornerShape(6.dp))
-                    .clickable(onClick = onOpenPanDialog)
-                    .padding(vertical = 6.dp, horizontal = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "PAN",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 8.sp,
-                            color = HelixTextSecondary
+            // 2. Pan / Balance Control Button Box (optional in the quick matrix view)
+            if (showPan) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(HelixBadgeBg)
+                        .border(0.5.dp, HelixCardBorder, RoundedCornerShape(6.dp))
+                        .clickable(onClick = onOpenPanDialog)
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "PAN",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 8.sp,
+                                color = HelixTextSecondary
+                            )
                         )
-                    )
-                    Text(
-                        text = panText,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor
-                        ),
-                        maxLines = 1
-                    )
+                        Text(
+                            text = panText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(4.dp))
+            }
 
             // 3. Mute (M) and Solo (S) Buttons
             Row(
@@ -326,6 +336,8 @@ fun ChannelStrip(
             BottomChannelArea(
                 channelState = channelState,
                 accentColor = accentColor,
+                useGenericChannelIcon = useGenericChannelIcon,
+                allowLabelRename = allowLabelRename,
                 onHomeRouteChanged = onHomeRouteChanged,
                 onChannelRenameRequested = onChannelRenameRequested
             )
@@ -337,20 +349,32 @@ fun ChannelStrip(
 private fun BottomChannelArea(
     channelState: ChannelState,
     accentColor: Color,
+    useGenericChannelIcon: Boolean,
+    allowLabelRename: Boolean,
     onHomeRouteChanged: (HomeRoute) -> Unit,
     onChannelRenameRequested: () -> Unit
 ) {
-    val icon: ImageVector = when (channelState.config.type) {
-        ChannelType.HOME -> Icons.Rounded.Home
-        ChannelType.ROUTE -> Icons.Rounded.Home
-        ChannelType.SONG_MASTER -> Icons.Rounded.LibraryMusic
-        ChannelType.SONG_CHANNEL -> Icons.Rounded.Audiotrack
-        ChannelType.CLICK -> Icons.Rounded.Audiotrack
-        ChannelType.COUNT_IN -> Icons.Rounded.Audiotrack
-        ChannelType.USB_IN -> Icons.Rounded.Cable
-        ChannelType.BT_IN -> Icons.Rounded.Bluetooth
-        ChannelType.AUX_IN -> Icons.Rounded.Cable
+    val icon: ImageVector = if (useGenericChannelIcon) {
+        Icons.Rounded.Audiotrack
+    } else {
+        when (channelState.config.type) {
+            ChannelType.HOME -> Icons.Rounded.Home
+            ChannelType.ROUTE -> Icons.Rounded.Home
+            ChannelType.SONG_MASTER -> Icons.Rounded.LibraryMusic
+            ChannelType.SONG_CHANNEL -> Icons.Rounded.Audiotrack
+            ChannelType.CLICK -> Icons.Rounded.Audiotrack
+            ChannelType.COUNT_IN -> Icons.Rounded.Audiotrack
+            ChannelType.USB_IN -> Icons.Rounded.Cable
+            ChannelType.BT_IN -> Icons.Rounded.Bluetooth
+            ChannelType.AUX_IN -> Icons.Rounded.Cable
+        }
     }
+
+    // Route paths are editable in the full mixer (P 1A..P 2B) and the quick
+    // matrix can opt into renaming any of the 19 channels.
+    val editable = allowLabelRename ||
+            channelState.config.type == ChannelType.SONG_CHANNEL ||
+            channelState.config.type == ChannelType.ROUTE
 
     Column(
         modifier = Modifier
@@ -369,8 +393,15 @@ private fun BottomChannelArea(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        when (channelState.config.type) {
-            ChannelType.HOME, ChannelType.ROUTE, ChannelType.SONG_MASTER, ChannelType.CLICK, ChannelType.COUNT_IN, ChannelType.USB_IN, ChannelType.BT_IN, ChannelType.AUX_IN -> {
+        if (editable) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onChannelRenameRequested)
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
                 Text(
                     text = channelState.effectiveName,
                     style = MaterialTheme.typography.labelSmall.copy(
@@ -380,60 +411,30 @@ private fun BottomChannelArea(
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Edit Name",
+                    tint = HelixTextSecondary,
+                    modifier = Modifier.size(10.dp)
                 )
             }
-            ChannelType.SONG_CHANNEL -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onChannelRenameRequested)
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = channelState.effectiveName,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HelixTextPrimary
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Edit Name",
-                        tint = HelixTextSecondary,
-                        modifier = Modifier.size(10.dp)
-                    )
-                }
-            }
+        } else {
+            Text(
+                text = channelState.effectiveName,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HelixTextPrimary
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
         }
-    }
-}
-
-private fun getChannelHeaderTag(channelState: ChannelState): String {
-    return when (channelState.config.type) {
-        ChannelType.HOME -> "HOME"
-        ChannelType.ROUTE -> when (channelState.channelIndex) {
-            1 -> "1A"
-            2 -> "1B"
-            3 -> "2A"
-            4 -> "2B"
-            else -> channelState.config.defaultName.uppercase()
-        }
-        ChannelType.SONG_MASTER -> "MASTER"
-        ChannelType.SONG_CHANNEL -> "TR ${channelState.channelIndex - 5}"
-        ChannelType.CLICK -> "CLICK"
-        ChannelType.COUNT_IN -> "COUNT IN"
-        ChannelType.USB_IN -> "USB IN"
-        ChannelType.BT_IN -> "BT IN"
-        ChannelType.AUX_IN -> "AUX IN"
     }
 }
 

@@ -18,8 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import adco.helixsongview.R
 import adco.helixmidimixer.ui.theme.HelixCardBorder
 import adco.helixmidimixer.ui.theme.HelixGreenPrimary
 import adco.helixmidimixer.ui.theme.HelixSurface
@@ -28,7 +30,8 @@ import adco.helixmidimixer.ui.theme.HelixTextSecondary
 
 @Composable
 fun EditChannelNameDialog(
-    songIndex: Int, // 1..8
+    title: String,
+    label: String,
     currentName: String,
     onSaveName: (String) -> Unit,
     onDismiss: () -> Unit
@@ -39,7 +42,7 @@ fun EditChannelNameDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Rename Song $songIndex Track",
+                text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = HelixTextPrimary
@@ -49,7 +52,7 @@ fun EditChannelNameDialog(
         text = {
             Column {
                 Text(
-                    text = "Enter custom name for Track $songIndex:",
+                    text = label,
                     style = MaterialTheme.typography.bodySmall.copy(color = HelixTextSecondary)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -57,7 +60,7 @@ fun EditChannelNameDialog(
                     value = textInput,
                     onValueChange = { textInput = it },
                     singleLine = true,
-                    placeholder = { Text("Track $songIndex") },
+                    placeholder = { Text(currentName) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = HelixGreenPrimary,
                         unfocusedBorderColor = HelixCardBorder,
@@ -76,12 +79,12 @@ fun EditChannelNameDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = HelixGreenPrimary)
             ) {
-                Text("Save")
+                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         },
         containerColor = HelixSurface

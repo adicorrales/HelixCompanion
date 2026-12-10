@@ -945,6 +945,17 @@
     <string name="midi_board">MIDI board</string>
     <string name="midi_board_click_or_long_click">Click on buttons to send MIDI.  Long press on buttons to edit them.</string>
     <string name="midi_board_info">Use a collection of MIDI commands and sliders to control connected devices</string>
+    <string name="quick_matrix">Quick Matrix</string>
+    <string name="quick_matrix_select_channels">Quick Matrix channels</string>
+    <string name="quick_matrix_no_channels">No channels selected</string>
+    <string name="quick_matrix_channels">Channels</string>
+    <string name="quick_matrix_choose_help">Choose 1 to 6 channels. The quick view keeps the hardware order.</string>
+    <string name="quick_matrix_done">Done</string>
+    <string name="quick_matrix_rename_title">Rename %1$s</string>
+    <string name="quick_matrix_rename_hint">Enter a custom name for %1$s:</string>
+    <string name="quick_matrix_output_quarter">1/4\"</string>
+    <string name="quick_matrix_output_xlr">XLR</string>
+    <string name="quick_matrix_output_phones">PHONES</string>
     <string name="midi_burst">Burst mode</string>
     <string name="midi_burst_info">Some devices rely on receiving multiple controller messages quickly.  When switched on, any MIDI command generated will be annotated by * as a burst command (i.e. sent several times in a row)</string>
     <string name="midi_channel">Channel</string>

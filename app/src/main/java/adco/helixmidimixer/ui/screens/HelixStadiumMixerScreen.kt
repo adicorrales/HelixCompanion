@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import adco.helixcompanion.midi.BleConnectionState
 import adco.helixcompanion.midi.UsbMidiConnectionState
@@ -76,6 +78,12 @@ fun HelixStadiumMixerScreen(
     val autoReconnectEnabled by viewModel.autoReconnectEnabled.collectAsStateWithLifecycle()
     val windowSettings by viewModel.mixerWindowSettings.collectAsStateWithLifecycle()
 
+    // The quick Matrix sheet writes the same DataStore values. Refresh the
+    // in-memory fader maps when this activity comes back to the foreground.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshFromStore()
+    }
+
     val view = LocalView.current
     DisposableEffect(windowSettings.isImmersive) {
         val window = (context as? android.app.Activity)?.window
@@ -107,7 +115,7 @@ fun HelixStadiumMixerScreen(
     var showCcDialog by remember { mutableStateOf(false) }
     var panChannelTarget by remember { mutableStateOf<Int?>(null) } // channelIndex
     var volumeChannelTarget by remember { mutableStateOf<Int?>(null) } // channelIndex
-    var renameSongTarget by remember { mutableStateOf<Int?>(null) } // songIndex (1..8)
+    var renameChannelTarget by remember { mutableStateOf<Int?>(null) } // channelIndex (0..18)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -167,7 +175,7 @@ fun HelixStadiumMixerScreen(
                 onHomeRouteChanged = { newRoute -> viewModel.updateHomeRoute(newRoute) },
                 onOpenPanDialog = { chIdx -> panChannelTarget = chIdx },
                 onOpenVolumeDialog = { chIdx -> volumeChannelTarget = chIdx },
-                onChannelRenameRequested = { songIdx -> renameSongTarget = songIdx },
+                onChannelRenameRequested = { chIdx -> renameChannelTarget = chIdx },
                 onToggleRoutesExpanded = { group, expanded -> viewModel.toggleRoutesExpanded(group, expanded) },
                 onToggleSongChannelsExpanded = { group, expanded -> viewModel.toggleSongChannelsExpanded(group, expanded) }
             )
@@ -243,17 +251,18 @@ fun HelixStadiumMixerScreen(
         }
     }
 
-    // 5. Edit Song Channel Name Dialog
-    renameSongTarget?.let { songIdx ->
-        val chIdx = songIdx + 5 // song 1..8 -> channel 6..13
+    // 5. Edit Channel Name Dialog (song tracks, routes or any other channel)
+    renameChannelTarget?.let { chIdx ->
         val chState = channelStates.find { channelState -> channelState.channelIndex == chIdx }
-        val currentName = chState?.customName ?: "CH $songIdx"
-        EditChannelNameDialog(
-            songIndex = songIdx,
-            currentName = currentName,
-            onSaveName = { newName -> viewModel.saveSongChannelName(songIdx, newName) },
-            onDismiss = { renameSongTarget = null }
-        )
+        if (chState != null) {
+            EditChannelNameDialog(
+                title = "Rename ${chState.headerTag}",
+                label = "Enter a custom name for ${chState.headerTag}:",
+                currentName = chState.effectiveName,
+                onSaveName = { newName -> viewModel.saveChannelName(chIdx, newName) },
+                onDismiss = { renameChannelTarget = null }
+            )
+        }
     }
 }
 

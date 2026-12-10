@@ -2,6 +2,7 @@ package adco.helixsongview.midi;
 
 import android.content.Context;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.Html;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -11,8 +12,10 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import adco.helixcompanion.midi.MidiSender;
 import adco.helixsongview.R;
 import adco.helixsongview.customviews.BottomSheetCommon;
+import adco.helixsongview.customviews.MidiSlider;
 import adco.helixsongview.customviews.MyMaterialButton;
 import adco.helixsongview.databinding.BottomSheetMidiBoardBinding;
 import adco.helixsongview.interfaces.MainActivityInterface;
@@ -31,6 +34,13 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
     private ArrayList<String> boardButtonName, boardButtonMIDI, boardSliderName;
     private ArrayList<Integer> boardSliderChannel, boardSliderCC, boardSliderVal, boardSliderDisplay;
     private String string_midi_board, string_midi_board_website, string_title;
+
+    // Send CC continuously while the finger moves, but no faster than this.
+    // BLE MIDI cannot absorb a 60-120 Hz stream without queueing/dropping.
+    private static final long SLIDER_MIDI_THROTTLE_MS = 35L;
+    private final long[] sliderLastSendTime = new long[5];
+    private final int[] sliderPendingValue = new int[5];
+    private final Runnable[] sliderPendingSend = new Runnable[5];
 
     @Override
     public void onAttach(@NonNull Context context) {
@@ -67,6 +77,14 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
         });
     }
 
+    @Override
+    public void onDestroyView() {
+        for (int sliderNum = 1; sliderNum <= 4; sliderNum++) {
+            cancelPendingSliderSend(sliderNum);
+        }
+        super.onDestroyView();
+    }
+
     private void getValues(Context c) {
         if (c!=null) {
             string_midi_board = c.getString(R.string.midi_board);
@@ -79,6 +97,13 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
 
     private void setupViews(int boardNum) {
         this.boardNum = boardNum;
+
+        // Drop queued slider values from the previous board page.
+        for (int sliderNum = 1; sliderNum <= 4; sliderNum++) {
+            cancelPendingSliderSend(sliderNum);
+            sliderLastSendTime[sliderNum] = 0L;
+        }
+
         boardTitle = mainActivityInterface.getPreferences().getMyPreferenceString("midiBoard"+boardNum+"Title",string_title+" "+boardNum);
 
         myView.boardTitle.setText(boardTitle);
@@ -158,6 +183,71 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
         });
     }
 
+    private void setupSlider(int sliderNum, MidiSlider slider) {
+        slider.addOnChangeListener((s, value, fromUser) -> {
+            slider.updateSliderVal((int) value);
+            if (fromUser) {
+                sendSliderMidiThrottled(sliderNum, slider);
+            }
+        });
+        slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override
+            public void onStartTrackingTouch(@NonNull Slider s) { }
+
+            @Override
+            public void onStopTrackingTouch(@NonNull Slider s) {
+                int value = slider.getSliderVal();
+                boardSliderVal.set(sliderNum, value);
+                mainActivityInterface.getPreferences().setMyPreferenceInt(
+                        "midiBoard" + boardNum + "Slider" + sliderNum + "Value", value);
+                flushSliderMidi(sliderNum, slider);
+            }
+        });
+    }
+
+    private void sendSliderMidiThrottled(int sliderNum, MidiSlider slider) {
+        int value = slider.getSliderVal();
+        sliderPendingValue[sliderNum] = value;
+
+        long now = SystemClock.uptimeMillis();
+        long elapsed = now - sliderLastSendTime[sliderNum];
+
+        if (elapsed >= SLIDER_MIDI_THROTTLE_MS) {
+            // Enough time passed: send immediately and drop any older queued value.
+            cancelPendingSliderSend(sliderNum);
+            sliderLastSendTime[sliderNum] = now;
+            sendSliderCc(slider, value);
+        } else if (sliderPendingSend[sliderNum] == null) {
+            // Too soon: schedule exactly one trailing send that reads the latest value.
+            Runnable pending = () -> {
+                sliderPendingSend[sliderNum] = null;
+                sliderLastSendTime[sliderNum] = SystemClock.uptimeMillis();
+                sendSliderCc(slider, sliderPendingValue[sliderNum]);
+            };
+            sliderPendingSend[sliderNum] = pending;
+            mainActivityInterface.getMainHandler().postDelayed(
+                    pending, SLIDER_MIDI_THROTTLE_MS - elapsed);
+        }
+    }
+
+    private void flushSliderMidi(int sliderNum, MidiSlider slider) {
+        cancelPendingSliderSend(sliderNum);
+        sliderLastSendTime[sliderNum] = SystemClock.uptimeMillis();
+        sendSliderCc(slider, slider.getSliderVal());
+    }
+
+    private void cancelPendingSliderSend(int sliderNum) {
+        Runnable pending = sliderPendingSend[sliderNum];
+        if (pending != null) {
+            mainActivityInterface.getMainHandler().removeCallbacks(pending);
+            sliderPendingSend[sliderNum] = null;
+        }
+    }
+
+    private void sendSliderCc(MidiSlider slider, int value) {
+        MidiSender.sendCc(slider.getSliderChannel(), slider.getSliderCC(), value);
+    }
+
     private void setupListeners() {
         myView.boardPage1.setOnClickListener(view -> {
             mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard",1);
@@ -171,22 +261,14 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
             mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard",3);
             setupViews(3);
         });
-        myView.boardSlider1.getSliderValues().setOnClickListener(view -> {
-            String midiCode = myView.boardSlider1.getMidiCode();
-            mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-        });
-        myView.boardSlider2.getSliderValues().setOnClickListener(view -> {
-            String midiCode = myView.boardSlider2.getMidiCode();
-            mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-        });
-        myView.boardSlider3.getSliderValues().setOnClickListener(view -> {
-            String midiCode = myView.boardSlider2.getMidiCode();
-            mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-        });
-        myView.boardSlider4.getSliderValues().setOnClickListener(view -> {
-            String midiCode = myView.boardSlider3.getMidiCode();
-            mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-        });
+        myView.boardSlider1.getSliderValues().setOnClickListener(view ->
+                sendSliderCc(myView.boardSlider1, myView.boardSlider1.getSliderVal()));
+        myView.boardSlider2.getSliderValues().setOnClickListener(view ->
+                sendSliderCc(myView.boardSlider2, myView.boardSlider2.getSliderVal()));
+        myView.boardSlider3.getSliderValues().setOnClickListener(view ->
+                sendSliderCc(myView.boardSlider3, myView.boardSlider3.getSliderVal()));
+        myView.boardSlider4.getSliderValues().setOnClickListener(view ->
+                sendSliderCc(myView.boardSlider4, myView.boardSlider4.getSliderVal()));
         myView.boardSlider1.setOnLongClickListener(view -> {
             Log.d(TAG,"edit board"+boardNum+"Slider1");
             whichSliderToEdit = 1;
@@ -218,62 +300,10 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
             return true;
         });
 
-        myView.boardSlider1.addOnChangeListener((slider, value, fromUser) -> myView.boardSlider1.updateSliderVal((int)value));
-        myView.boardSlider1.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-            @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {}
-
-            @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
-                String midiCode = myView.boardSlider1.getMidiCode();
-                int value = myView.boardSlider1.getSliderVal();
-                boardSliderVal.set(1,value);
-                mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard"+boardNum+"Slider1Value",value);
-                mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-            }
-        });
-        myView.boardSlider2.addOnChangeListener((slider, value, fromUser) -> myView.boardSlider2.updateSliderVal((int)value));
-        myView.boardSlider2.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-            @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {}
-
-            @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
-                String midiCode = myView.boardSlider2.getMidiCode();
-                int value = myView.boardSlider2.getSliderVal();
-                boardSliderVal.set(2,value);
-                mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard"+boardNum+"Slider2Value",value);
-                mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-            }
-        });
-        myView.boardSlider3.addOnChangeListener((slider, value, fromUser) -> myView.boardSlider3.updateSliderVal((int)value));
-        myView.boardSlider3.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-            @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {}
-
-            @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
-                String midiCode = myView.boardSlider3.getMidiCode();
-                int value = myView.boardSlider3.getSliderVal();
-                boardSliderVal.set(3,value);
-                mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard"+boardNum+"Slider3Value",value);
-                mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-            }
-        });
-        myView.boardSlider4.addOnChangeListener((slider, value, fromUser) -> myView.boardSlider4.updateSliderVal((int)value));
-        myView.boardSlider4.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
-            @Override
-            public void onStartTrackingTouch(@NonNull Slider slider) {}
-
-            @Override
-            public void onStopTrackingTouch(@NonNull Slider slider) {
-                String midiCode = myView.boardSlider4.getMidiCode();
-                int value = myView.boardSlider4.getSliderVal();
-                boardSliderVal.set(4,value);
-                mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard"+boardNum+"Slider4Value",value);
-                mainActivityInterface.getMidi().sendMidiHexSequence(mainActivityInterface.getMidi().checkForShortHandMIDI(midiCode));
-            }
-        });
+        setupSlider(1, myView.boardSlider1);
+        setupSlider(2, myView.boardSlider2);
+        setupSlider(3, myView.boardSlider3);
+        setupSlider(4, myView.boardSlider4);
         myView.boardTitle.setOnClickListener(view -> {
             whichSliderToEdit = -1;
             MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.this,boardTitle,-1,-1);

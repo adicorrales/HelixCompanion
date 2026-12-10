@@ -767,6 +767,17 @@
     <string name="midi_board">Placa MIDI</string>
     <string name="midi_board_click_or_long_click">Haga clic en los botones para enviar MIDI.  Mantenga presionados los botones para editarlos.</string>
     <string name="midi_board_info">Usar una colección de comandos MIDI y controles deslizantes para controlar los dispositivos conectados</string>
+    <string name="quick_matrix">Matrix rápida</string>
+    <string name="quick_matrix_select_channels">Canales de Matrix rápida</string>
+    <string name="quick_matrix_no_channels">Ningún canal seleccionado</string>
+    <string name="quick_matrix_channels">Canales</string>
+    <string name="quick_matrix_choose_help">Elige de 1 a 6 canales. La vista rápida mantiene el orden del hardware.</string>
+    <string name="quick_matrix_done">Listo</string>
+    <string name="quick_matrix_rename_title">Renombrar %1$s</string>
+    <string name="quick_matrix_rename_hint">Introduce un nombre para %1$s:</string>
+    <string name="quick_matrix_output_quarter">1/4\"</string>
+    <string name="quick_matrix_output_xlr">XLR</string>
+    <string name="quick_matrix_output_phones">PHONES</string>
     <string name="midi_burst">Modo ráfaga</string>
     <string name="midi_burst_info">Algunos dispositivos dependen de recibir mensajes de múltiples controladores rápidamente.  Cuando se enciende, cualquier comando MIDI generado será anotado por * como un comando de ráfaga (es decir, enviado varias veces seguidas)</string>
     <string name="midi_channel">Canal</string>

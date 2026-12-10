@@ -23,6 +23,8 @@ import adco.helixsongview.interfaces.DisplayInterface;
 import adco.helixsongview.interfaces.MainActivityInterface;
 import adco.helixsongview.midi.MidiBoardBottomSheet;
 import adco.helixsongview.midi.MidiSongBottomSheet;
+import adco.helixsongview.matrix.QuickMatrixBottomSheet;
+import adco.helixsongview.matrix.QuickMatrixSelectBottomSheet;
 import adco.helixsongview.backingtracks.PadsBottomSheet;
 
 import java.util.ArrayList;
@@ -289,6 +291,13 @@ public class PerformanceGestures {
                 break;
             case "midiboard":
                 openMidiBoard();
+                break;
+            case "quickmatrix":
+                if (isLongPress) {
+                    openQuickMatrixSelect();
+                } else {
+                    openQuickMatrix();
+                }
                 break;
             case "midisend":
                 toggleMidiSend();
@@ -882,6 +891,22 @@ public class PerformanceGestures {
         if (isMidiAllowed()) {
             MidiBoardBottomSheet midiBoardBottomSheet = new MidiBoardBottomSheet();
             midiBoardBottomSheet.show(mainActivityInterface.getMyFragmentManager(), "MidiBoardBottomSheet");
+        }
+    }
+
+    // Open the quick Matrix faders (short press)
+    public void openQuickMatrix() {
+        if (isMidiAllowed()) {
+            QuickMatrixBottomSheet quickMatrixBottomSheet = new QuickMatrixBottomSheet();
+            quickMatrixBottomSheet.show(mainActivityInterface.getMyFragmentManager(), "QuickMatrixBottomSheet");
+        }
+    }
+
+    // Open the quick Matrix channel/output selector (long press)
+    public void openQuickMatrixSelect() {
+        if (isMidiAllowed()) {
+            QuickMatrixSelectBottomSheet quickMatrixSelectBottomSheet = new QuickMatrixSelectBottomSheet();
+            quickMatrixSelectBottomSheet.show(mainActivityInterface.getMyFragmentManager(), "QuickMatrixSelectBottomSheet");
         }
     }
 

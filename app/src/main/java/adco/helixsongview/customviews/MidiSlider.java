@@ -137,6 +137,14 @@ public class MidiSlider extends LinearLayout {
         return sliderVal;
     }
 
+    public int getSliderChannel() {
+        return sliderChannel;
+    }
+
+    public int getSliderCC() {
+        return sliderCC;
+    }
+
     public LinearLayout getSliderValues() {
         return sliderValues;
     }

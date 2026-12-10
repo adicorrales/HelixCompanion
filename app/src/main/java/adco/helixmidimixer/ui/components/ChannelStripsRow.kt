@@ -37,7 +37,7 @@ fun ChannelStripsRow(
     onHomeRouteChanged: (newRoute: HomeRoute) -> Unit,
     onOpenPanDialog: (channelIndex: Int) -> Unit,
     onOpenVolumeDialog: (channelIndex: Int) -> Unit = {},
-    onChannelRenameRequested: (songIndex: Int) -> Unit,
+    onChannelRenameRequested: (channelIndex: Int) -> Unit,
     onToggleRoutesExpanded: (OutputGroup, Boolean) -> Unit,
     onToggleSongChannelsExpanded: (OutputGroup, Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -66,10 +66,7 @@ fun ChannelStripsRow(
             onOpenPanDialog = { onOpenPanDialog(chState.channelIndex) },
             onOpenVolumeDialog = { onOpenVolumeDialog(chState.channelIndex) },
             onChannelRenameRequested = {
-                val songIdx = chState.channelIndex - 5 // 1..8
-                if (songIdx in 1..8) {
-                    onChannelRenameRequested(songIdx)
-                }
+                onChannelRenameRequested(chState.channelIndex)
             },
             isRoutesExpanded = isExpanded,
             onToggleRoutesExpanded = if (chState.channelIndex == 0) {

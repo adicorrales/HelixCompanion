@@ -254,6 +254,7 @@ public class PageButtons {
         prepareOption("midi",c.getString(R.string.midi),c.getString(R.string.midi_send),c.getString(R.string.midi_auto)+" "+
                 c.getString(R.string.on)+" / "+c.getString(R.string.off),R.drawable.midi);
         prepareOption("midiboard",c.getString(R.string.midi_board),c.getString(R.string.select),"",R.drawable.midi_board);
+        prepareOption("quickmatrix",c.getString(R.string.quick_matrix),c.getString(R.string.open),c.getString(R.string.select),R.drawable.multitrack);
          prepareOption("midiaction1",c.getString(R.string.midi_action)+" "+1,c.getString(R.string.select),"",R.drawable.midi1);
         prepareOption("midiaction2",c.getString(R.string.midi_action)+" "+2,c.getString(R.string.select),"",R.drawable.midi2);
         prepareOption("midiaction3",c.getString(R.string.midi_action)+" "+3,c.getString(R.string.select),"",R.drawable.midi3);

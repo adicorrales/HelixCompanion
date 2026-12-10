@@ -116,6 +116,7 @@ class MainViewModel(
     val usbDevices: StateFlow<List<UsbMidiDeviceInfo>> = usbMidiManager.availableDevices
 
     private val songChannelNames = repository.getSongChannelNames()
+    private val channelNames = repository.getChannelNames()
     private val muteStates = repository.getMuteStates()
     private val soloStates = repository.getSoloStates()
     private val homeRoutes = repository.getHomeRoutes()
@@ -130,7 +131,8 @@ class MainViewModel(
         homeRoutes,
         routesExpanded,
         channelVisibilities,
-        songChannelsExpanded
+        songChannelsExpanded,
+        channelNames
     ) { flows ->
         @Suppress("UNCHECKED_CAST")
         val group = flows[0] as OutputGroup
@@ -152,6 +154,8 @@ class MainViewModel(
         val visibilities = flows[8] as Map<String, Boolean>
         @Suppress("UNCHECKED_CAST")
         val songExpandedMap = flows[9] as Map<OutputGroup, Boolean>
+        @Suppress("UNCHECKED_CAST")
+        val names = flows[10] as Map<String, String>
 
         val isExpanded = expandedMap[group] ?: false
         val isSongExpanded = songExpandedMap[group] ?: true
@@ -176,7 +180,9 @@ class MainViewModel(
             val customName = if (chIndex in 6..13) {
                 val songIdx = chIndex - 5 // 1..8
                 songNames[songIdx]
-            } else null
+            } else {
+                names[key]
+            }
 
             val volumeVal = volumes[key] ?: 108 // Default 108 CC (0dB)
             val panVal = pans[key] ?: 64        // Default Center (64)
@@ -445,6 +451,57 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Renames any of the 19 channels. Song tracks keep using the historic
+     * song-name key so the existing mixer UI remains compatible; every other
+     * channel uses the per-group channel-name key.
+     */
+    fun saveChannelName(channelIndex: Int, newName: String) {
+        val group = _selectedGroup.value
+        viewModelScope.launch {
+            if (channelIndex in 6..13) {
+                repository.saveSongChannelName(channelIndex - 5, newName)
+            } else {
+                repository.saveChannelName(group, channelIndex, newName)
+            }
+        }
+    }
+
+    /**
+     * The mixer activity can be kept in the background while the quick Matrix
+     * sheet edits the same DataStore values. Reload them on resume so both
+     * surfaces always show the same fader positions.
+     */
+    fun refreshFromStore() {
+        viewModelScope.launch {
+            runCatching {
+                val storedVolumes = repository.getVolumeStates().first()
+                val mergedVolumes = storedVolumes.toMutableMap()
+                _volumes.value.forEach { (key, localValue) ->
+                    val pendingSave =
+                        dbSaveJobs["incoming_vol_$key"]?.isActive == true ||
+                                dbSaveJobs["vol_$key"]?.isActive == true
+                    if (pendingSave) {
+                        mergedVolumes[key] = localValue
+                    }
+                }
+                _volumes.value = mergedVolumes
+
+                val storedPans = repository.getPanStates().first()
+                val mergedPans = storedPans.toMutableMap()
+                _pans.value.forEach { (key, localValue) ->
+                    val pendingSave =
+                        dbSaveJobs["incoming_pan_$key"]?.isActive == true ||
+                                dbSaveJobs["pan_$key"]?.isActive == true
+                    if (pendingSave) {
+                        mergedPans[key] = localValue
+                    }
+                }
+                _pans.value = mergedPans
+            }
+        }
+    }
+
     fun updateMidiCcMapping(mapping: MidiCcMapping) {
         viewModelScope.launch {
             repository.saveMidiCcMapping(mapping)
@@ -569,6 +626,14 @@ class MainViewModel(
                     val mutableVols = vols.toMutableMap()
                     mutableVols[key] = clampedValue
                     _volumes.value = mutableVols
+
+                    // Hardware moves must survive a later quick-Matrix open too.
+                    val dbKey = "incoming_vol_$key"
+                    dbSaveJobs[dbKey]?.cancel()
+                    dbSaveJobs[dbKey] = viewModelScope.launch {
+                        delay(300L)
+                        repository.saveVolumeState(group, chIndex, clampedValue)
+                    }
                 }
             }
             if (ccNumber == chCc.panCc) {
@@ -578,6 +643,13 @@ class MainViewModel(
                     val mutablePns = pns.toMutableMap()
                     mutablePns[key] = clampedValue
                     _pans.value = mutablePns
+
+                    val dbKey = "incoming_pan_$key"
+                    dbSaveJobs[dbKey]?.cancel()
+                    dbSaveJobs[dbKey] = viewModelScope.launch {
+                        delay(300L)
+                        repository.savePanState(group, chIndex, clampedValue)
+                    }
                 }
             }
             if (ccNumber == chCc.muteCc) {
