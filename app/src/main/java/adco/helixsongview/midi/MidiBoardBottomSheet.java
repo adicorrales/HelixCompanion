@@ -29,7 +29,7 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
     private String boardTitle = "";
     private ArrayList<MyMaterialButton> boardButtonView = new ArrayList<>();
     private ArrayList<String> boardButtonName, boardButtonMIDI, boardSliderName;
-    private ArrayList<Integer> boardSliderChannel, boardSliderCC, boardSliderVal;
+    private ArrayList<Integer> boardSliderChannel, boardSliderCC, boardSliderVal, boardSliderDisplay;
     private String string_midi_board, string_midi_board_website, string_title;
 
     @Override
@@ -109,28 +109,27 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
         }
 
         // Now get the sliders
-        myView.boardSlider1.setLabelFormatter(value -> String.valueOf((int)value));
-        myView.boardSlider2.setLabelFormatter(value -> String.valueOf((int)value));
-        myView.boardSlider3.setLabelFormatter(value -> String.valueOf((int)value));
-        myView.boardSlider4.setLabelFormatter(value -> String.valueOf((int)value));
         boardSliderName = new ArrayList<>();
         boardSliderChannel = new ArrayList<>();
         boardSliderCC = new ArrayList<>();
         boardSliderVal = new ArrayList<>();
+        boardSliderDisplay = new ArrayList<>();
         boardSliderName.add("");
         boardSliderChannel.add(1);
         boardSliderCC.add(0);
         boardSliderVal.add(0);
+        boardSliderDisplay.add(MidiValueDisplay.MODE_MIDI);
         for (int y=1; y<=4; y++) {
             boardSliderName.add(mainActivityInterface.getPreferences().getMyPreferenceString("midiBoard"+boardNum+"Slider"+y+"Name",""));
             boardSliderChannel.add(mainActivityInterface.getPreferences().getMyPreferenceInt("midiBoard"+boardNum+"Slider"+y+"Channel",1));
             boardSliderCC.add(mainActivityInterface.getPreferences().getMyPreferenceInt("midiBoard"+boardNum+"Slider"+y+"CC",0));
             boardSliderVal.add(mainActivityInterface.getPreferences().getMyPreferenceInt("midiBoard"+boardNum+"Slider"+y+"Value",0));
+            boardSliderDisplay.add(MidiValueDisplay.sanitiseMode(mainActivityInterface.getPreferences().getMyPreferenceInt("midiBoard"+boardNum+"Slider"+y+"Display",MidiValueDisplay.MODE_MIDI)));
         }
-        myView.boardSlider1.initialiseSliderValues(boardSliderName.get(1),boardSliderChannel.get(1),boardSliderCC.get(1),boardSliderVal.get(1));
-        myView.boardSlider2.initialiseSliderValues(boardSliderName.get(2),boardSliderChannel.get(2),boardSliderCC.get(2),boardSliderVal.get(2));
-        myView.boardSlider3.initialiseSliderValues(boardSliderName.get(3),boardSliderChannel.get(3),boardSliderCC.get(3),boardSliderVal.get(3));
-        myView.boardSlider4.initialiseSliderValues(boardSliderName.get(4),boardSliderChannel.get(4),boardSliderCC.get(4),boardSliderVal.get(4));
+        myView.boardSlider1.initialiseSliderValues(boardSliderName.get(1),boardSliderChannel.get(1),boardSliderCC.get(1),boardSliderVal.get(1),boardSliderDisplay.get(1));
+        myView.boardSlider2.initialiseSliderValues(boardSliderName.get(2),boardSliderChannel.get(2),boardSliderCC.get(2),boardSliderVal.get(2),boardSliderDisplay.get(2));
+        myView.boardSlider3.initialiseSliderValues(boardSliderName.get(3),boardSliderChannel.get(3),boardSliderCC.get(3),boardSliderVal.get(3),boardSliderDisplay.get(3));
+        myView.boardSlider4.initialiseSliderValues(boardSliderName.get(4),boardSliderChannel.get(4),boardSliderCC.get(4),boardSliderVal.get(4),boardSliderDisplay.get(4));
     }
 
     @SuppressWarnings("deprecation")
@@ -191,14 +190,14 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
         myView.boardSlider1.setOnLongClickListener(view -> {
             Log.d(TAG,"edit board"+boardNum+"Slider1");
             whichSliderToEdit = 1;
-            MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.this,boardSliderName.get(1),boardSliderChannel.get(1),boardSliderCC.get(1));
+            MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.this,boardSliderName.get(1),boardSliderChannel.get(1),boardSliderCC.get(1),boardSliderDisplay.get(1));
             midiControllerBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"MidiControllerBottomSheet");
             return true;
         });
         myView.boardSlider2.setOnLongClickListener(view -> {
             Log.d(TAG,"edit board"+boardNum+"Slider2");
             whichSliderToEdit = 2;
-            MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.this,boardSliderName.get(2),boardSliderChannel.get(2),boardSliderCC.get(2));
+            MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.this,boardSliderName.get(2),boardSliderChannel.get(2),boardSliderCC.get(2),boardSliderDisplay.get(2));
             midiControllerBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"MidiControllerBottomSheet");
             return true;
         });
@@ -206,7 +205,7 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
             Log.d(TAG,"edit board"+boardNum+"Slider3");
             whichSliderToEdit = 3;
             MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.
-                    this,boardSliderName.get(3),boardSliderChannel.get(3),boardSliderCC.get(3));
+                    this,boardSliderName.get(3),boardSliderChannel.get(3),boardSliderCC.get(3),boardSliderDisplay.get(3));
             midiControllerBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"MidiControllerBottomSheet");
             return true;
         });
@@ -214,7 +213,7 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
             Log.d(TAG,"edit board"+boardNum+"Slider4");
             whichSliderToEdit = 4;
             MidiControllerBottomSheet midiControllerBottomSheet = new MidiControllerBottomSheet(MidiBoardBottomSheet.
-                    this,boardSliderName.get(4),boardSliderChannel.get(4),boardSliderCC.get(4));
+                    this,boardSliderName.get(4),boardSliderChannel.get(4),boardSliderCC.get(4),boardSliderDisplay.get(4));
             midiControllerBottomSheet.show(mainActivityInterface.getMyFragmentManager(),"MidiControllerBottomSheet");
             return true;
         });
@@ -329,7 +328,7 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
         myView.boardTitle.setText(boardTitle);
     }
 
-    public void editSlider(String sliderName, String midiChannel, String controllerNumber) {
+    public void editSlider(String sliderName, String midiChannel, String controllerNumber, int displayMode) {
         if (whichSliderToEdit==1 || whichSliderToEdit==2 || whichSliderToEdit==3 || whichSliderToEdit==4) {
             // Set the new name
             sliderName = sliderName.trim();
@@ -355,14 +354,19 @@ public class MidiBoardBottomSheet extends BottomSheetCommon {
             mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard" + boardNum + "Slider" + whichSliderToEdit + "CC", controller);
             boardSliderCC.set(whichSliderToEdit,controller);
 
+            // Get the value display mode (MIDI / percentage / dB)
+            displayMode = MidiValueDisplay.sanitiseMode(displayMode);
+            mainActivityInterface.getPreferences().setMyPreferenceInt("midiBoard" + boardNum + "Slider" + whichSliderToEdit + "Display", displayMode);
+            boardSliderDisplay.set(whichSliderToEdit,displayMode);
+
             if (whichSliderToEdit==1) {
-                myView.boardSlider1.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider1.getSliderVal());
+                myView.boardSlider1.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider1.getSliderVal(),displayMode);
             } else if (whichSliderToEdit==2) {
-                myView.boardSlider2.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider2.getSliderVal());
+                myView.boardSlider2.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider2.getSliderVal(),displayMode);
             } else if (whichSliderToEdit==3) {
-                myView.boardSlider3.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider3.getSliderVal());
+                myView.boardSlider3.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider3.getSliderVal(),displayMode);
             } else if (whichSliderToEdit==4) {
-                myView.boardSlider4.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider4.getSliderVal());
+                myView.boardSlider4.initialiseSliderValues(sliderName,channel,controller,myView.boardSlider4.getSliderVal(),displayMode);
             }
             whichSliderToEdit = -1;
         }

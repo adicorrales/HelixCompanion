@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
 
 import adco.helixsongview.R;
+import adco.helixsongview.midi.MidiValueDisplay;
 import adco.helixsongview.screensetup.Palette;
 import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
@@ -24,6 +25,7 @@ public class MidiSlider extends LinearLayout {
     private final MyMaterialSimpleTextView sliderName, sliderValue, sliderMidi;
     private final LinearLayout sliderValues;
     private int sliderCC = 0, sliderVal = 0, sliderChannel = 1;
+    private int sliderDisplayMode = MidiValueDisplay.MODE_MIDI;
 
     @SuppressLint("ClickableViewAccessibility")
     public MidiSlider(Context context, @Nullable AttributeSet attrs) {
@@ -41,6 +43,9 @@ public class MidiSlider extends LinearLayout {
         sliderMidi.setId(View.generateViewId());
         sliderValue.setId(View.generateViewId());
         sliderValues.setId(View.generateViewId());
+
+        // Keep the drag label in sync with the selected value representation
+        slider.setLabelFormatter(value -> MidiValueDisplay.formatValue((int) value, sliderDisplayMode));
 
         if (!isInEditMode()) {
             Palette palette = new Palette(context);
@@ -97,9 +102,16 @@ public class MidiSlider extends LinearLayout {
 
     public void initialiseSliderValues(String sliderTitle,
                                        int sliderChannel, int sliderCC, int sliderVal) {
+        initialiseSliderValues(sliderTitle, sliderChannel, sliderCC, sliderVal, MidiValueDisplay.MODE_MIDI);
+    }
+
+    public void initialiseSliderValues(String sliderTitle,
+                                       int sliderChannel, int sliderCC, int sliderVal,
+                                       int sliderDisplayMode) {
         this.sliderChannel = sliderChannel;
         this.sliderCC = sliderCC;
         this.sliderVal = sliderVal;
+        this.sliderDisplayMode = MidiValueDisplay.sanitiseMode(sliderDisplayMode);
         sliderName.setText(sliderTitle);
         slider.setValue(sliderVal);
         updateMidiCode();
@@ -113,8 +125,7 @@ public class MidiSlider extends LinearLayout {
         String text = "(" + sliderChannel + ") CC "+sliderCC+" "+sliderVal;
         sliderMidi.setText(text);
         if (sliderValue!=null) {
-            String sliderText = String.valueOf(sliderVal);
-            sliderValue.setText(sliderText);
+            sliderValue.setText(MidiValueDisplay.formatValue(sliderVal, sliderDisplayMode));
         }
     }
 

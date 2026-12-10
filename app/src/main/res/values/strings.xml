@@ -403,6 +403,7 @@
     <string name="date">Date</string>
     <string name="dec_autoscroll_speed">Decrease Autoscroll Speed</string>
     <string name="decrease">Decrease</string>
+    <string name="decibel" translatable="false">dB</string>
     <string name="deeplink_abc" translatable="false">https://www.opensongapp.com/?p=settings/actions/abcnotation</string>
     <string name="deeplink_about" translatable="false">https://www.opensongapp.com/?p=settings/about</string>
     <string name="deeplink_actionbar" translatable="false">https://www.opensongapp.com/?p=settings/display/actionbar</string>
@@ -1013,6 +1014,7 @@
     <string name="midi_sysex" translatable="false">Sysex</string>
     <string name="midi_test">Test</string>
     <string name="midi_value">Value</string>
+    <string name="midi_value_display">Value display</string>
     <string name="midi_velocity">Velocity</string>
     <string name="min_font_size">Preferred minimum autoscale font size</string>
     <string name="minus_1" translatable="false">-1</string>
@@ -1199,6 +1201,7 @@
     <string name="persistent_database_clean_useful">The database contains references to the following PDF/image files that no longer exist.  The database entries do, however, contain some potentially useful information (such as lyrics, notes, MIDI information, etc.).  You can safely delete these entries, but the app will create a CSV file with this content so you can manually recover the data if required.  The file will be created in OpenSong/Settings/removedNonOpenSongSongs.csv</string>
     <string name="persistent_database_clean_useless">The following PDF/image files are referenced in your database, but the files no longer exist.  The database entries for these files have no useful information and it is therefore safe to delete the database entries.</string>
     <string name="persistent_database_export_file" translatable="false">OpenSong/Export/NonOpenSongSongs.csv</string>
+    <string name="percentage">Percentage</string>
     <string name="persistent_database_file" translatable="false">OpenSong/Settings/NonOpenSongSongs.db</string>
     <string name="persistent_database_info">This stores extra information (key, notes, autoscroll, midi, etc.) for non OpenSong songs such as PDF files</string>
     <string name="persistent_database_invalid_file">This file is invalid and cannot be used</string>

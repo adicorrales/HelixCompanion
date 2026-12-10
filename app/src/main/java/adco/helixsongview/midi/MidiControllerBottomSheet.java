@@ -28,8 +28,9 @@ public class MidiControllerBottomSheet extends BottomSheetCommon {
     private final String TAG = "MidiControllerBottomS";
 
     private String title, string_title, string_midi_board_website;
-    private int channel, controller;
+    private int channel, controller, displayMode = MidiValueDisplay.MODE_MIDI;
     private boolean justTitle = false;
+    private ArrayList<String> displayModeLabels;
 
     private final BottomSheetDialogFragment bottomSheetDialogFragment;
 
@@ -52,7 +53,12 @@ public class MidiControllerBottomSheet extends BottomSheetCommon {
     }
 
     MidiControllerBottomSheet(BottomSheetDialogFragment bottomSheetDialogFragment, String title, int channel, int controller) {
+        this(bottomSheetDialogFragment, title, channel, controller, MidiValueDisplay.MODE_MIDI);
+    }
+
+    MidiControllerBottomSheet(BottomSheetDialogFragment bottomSheetDialogFragment, String title, int channel, int controller, int displayMode) {
         this.bottomSheetDialogFragment = bottomSheetDialogFragment;
+        this.displayMode = MidiValueDisplay.sanitiseMode(displayMode);
         Log.d(TAG,"bottomSheetDialogFragment:"+bottomSheetDialogFragment);
         Log.d(TAG,"channel:"+channel);
         Log.d(TAG,"controller:"+controller);
@@ -84,10 +90,13 @@ public class MidiControllerBottomSheet extends BottomSheetCommon {
         // Set up dropdownvalues
         setupDropdowns();
 
-        // Set up the title, channel and controller (if they exists)
+        // Set up the title, channel, controller and value display (if they exist)
         myView.midiName.setText(title);
         myView.midiChannel.setText(String.valueOf(channel));
         myView.midiController.setText(String.valueOf(controller));
+        if (displayModeLabels!=null && displayMode >=0 && displayMode < displayModeLabels.size()) {
+            myView.midiValueDisplay.setText(displayModeLabels.get(displayMode));
+        }
 
         // The save button
         myView.doSave.setOnClickListener(view -> doSave());
@@ -108,6 +117,7 @@ public class MidiControllerBottomSheet extends BottomSheetCommon {
     private void setupDropdowns() {
         myView.midiController.setVisibility(justTitle ? View.GONE:View.VISIBLE);
         myView.midiChannel.setVisibility(justTitle ? View.GONE:View.VISIBLE);
+        myView.midiValueDisplay.setVisibility(justTitle ? View.GONE:View.VISIBLE);
 
         ArrayList<String> midiChannels = new ArrayList<>();
         ArrayList<String> midiControllers = new ArrayList<>();
@@ -122,6 +132,14 @@ public class MidiControllerBottomSheet extends BottomSheetCommon {
             myView.midiChannel.setAdapter(channelAdapter);
             ExposedDropDownArrayAdapter controllerAdapter = new ExposedDropDownArrayAdapter(getContext(), myView.midiController, R.layout.view_exposed_dropdown_item, midiControllers);
             myView.midiController.setAdapter(controllerAdapter);
+
+            // The order of these labels matches the MidiValueDisplay.MODE_* constants
+            displayModeLabels = new ArrayList<>();
+            displayModeLabels.add(getString(R.string.midi));
+            displayModeLabels.add(getString(R.string.percentage));
+            displayModeLabels.add(getString(R.string.decibel));
+            ExposedDropDownArrayAdapter displayAdapter = new ExposedDropDownArrayAdapter(getContext(), myView.midiValueDisplay, R.layout.view_exposed_dropdown_item, displayModeLabels);
+            myView.midiValueDisplay.setAdapter(displayAdapter);
         }
     }
 
@@ -130,7 +148,16 @@ public class MidiControllerBottomSheet extends BottomSheetCommon {
             if (justTitle) {
                 ((MidiBoardBottomSheet) bottomSheetDialogFragment).editTitle(myView.midiName.getText().toString());
             } else {
-                ((MidiBoardBottomSheet) bottomSheetDialogFragment).editSlider(myView.midiName.getText().toString(), myView.midiChannel.getText().toString(), myView.midiController.getText().toString());
+                int selectedDisplayMode = displayModeLabels != null
+                        ? displayModeLabels.indexOf(myView.midiValueDisplay.getText().toString())
+                        : -1;
+                if (selectedDisplayMode < 0) {
+                    selectedDisplayMode = MidiValueDisplay.MODE_MIDI;
+                }
+                ((MidiBoardBottomSheet) bottomSheetDialogFragment).editSlider(myView.midiName.getText().toString(),
+                        myView.midiChannel.getText().toString(),
+                        myView.midiController.getText().toString(),
+                        selectedDisplayMode);
             }
             dismiss();
         }

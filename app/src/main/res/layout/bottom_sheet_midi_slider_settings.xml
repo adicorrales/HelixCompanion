@@ -50,6 +50,14 @@
                     android:layout_marginStart="8dp"
                     android:hint="@string/midi_controller" />
             </LinearLayout>
+
+            <adco.helixsongview.customviews.ExposedDropDown
+                android:id="@+id/midiValueDisplay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:hint="@string/midi_value_display" />
+
             <adco.helixsongview.customviews.MyExtendedFloatingActionButton
                 android:id="@+id/doSave"
                 android:layout_width="wrap_content"
