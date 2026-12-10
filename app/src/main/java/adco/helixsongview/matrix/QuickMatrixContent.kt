@@ -71,7 +71,9 @@ fun QuickMatrixContent(
     val contentHeight = if (isLandscape) {
         (configuration.screenHeightDp - 88).toFloat().coerceIn(240f, 520f).dp
     } else {
-        (configuration.screenHeightDp * 0.68f).coerceIn(220f, 380f).dp
+        // Portrait: use almost the full window so the vertical fader has
+        // enough travel for fine volume adjustments on tablets/phones.
+        (configuration.screenHeightDp - 96).toFloat().coerceIn(280f, 640f).dp
     }
 
     Column(
