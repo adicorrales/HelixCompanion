@@ -1,14 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <adco.helixsongview.customviews.DialogHeader
-        android:id="@+id/dialogHeading"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/quick_matrix" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="4dp">
+
+        <adco.helixsongview.customviews.MyMaterialSimpleTextView
+            android:id="@+id/quickMatrixTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/quick_matrix"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <adco.helixsongview.customviews.MyFloatingActionButton
+            android:id="@+id/quickMatrixClose"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/close"
+            android:src="@drawable/close"
+            app:makeFlat="true"
+            app:myFabSize="mini" />
+    </LinearLayout>
 
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/quickMatrixCompose"

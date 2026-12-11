@@ -9,6 +9,7 @@ import androidx.fragment.app.viewModels
 import adco.helixsongview.R
 import adco.helixsongview.customviews.BottomSheetCommon
 import adco.helixsongview.databinding.BottomSheetQuickMatrixBinding
+import adco.helixsongview.interfaces.MainActivityInterface
 import adco.helixmidimixer.ui.theme.HelixMidiMixerTheme
 
 /**
@@ -25,14 +26,24 @@ class QuickMatrixBottomSheet : BottomSheetCommon() {
         QuickMatrixViewModel.factory(requireContext().applicationContext)
     }
 
+    // Let the sheet fill most of the screen and let the Compose content fill
+    // the remaining height, so the fader never overflows the visible area.
+    override fun getMaxHeightFraction(): Float = 0.88f
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         _binding = BottomSheetQuickMatrixBinding.inflate(inflater, container, false)
-        binding.dialogHeading.setText(getString(R.string.quick_matrix))
-        binding.dialogHeading.setClose(this)
+        binding.quickMatrixTitle.setText(R.string.quick_matrix)
+        binding.quickMatrixClose.setOnClickListener { dismiss() }
+
+        val palette = (requireContext() as? MainActivityInterface)?.getPalette()
+        if (palette != null) {
+            binding.quickMatrixTitle.setTextColor(palette.textColor)
+            binding.quickMatrixClose.setFABIconColor(palette.textColor)
+        }
         return binding.root
     }
 

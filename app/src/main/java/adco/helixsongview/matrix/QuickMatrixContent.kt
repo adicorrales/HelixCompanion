@@ -66,15 +66,17 @@ fun QuickMatrixContent(
 
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    // In landscape there is very little vertical room, so use almost the whole
-    // window for the fader travel; in portrait keep the compact sheet.
+
+    // A fixed content height keeps the sheet bottom-anchored. Using
+    // fillMaxHeight made the sheet measure the full parent on some re-opens,
+    // which pushed it back to the top edge.
     val contentHeight = if (isLandscape) {
-        (configuration.screenHeightDp - 88).toFloat().coerceIn(240f, 520f).dp
+        (configuration.screenHeightDp * 0.73f).coerceIn(230f, 560f).dp
     } else {
-        // Portrait: use almost the full window so the vertical fader has
-        // enough travel for fine volume adjustments on tablets/phones.
-        (configuration.screenHeightDp - 96).toFloat().coerceIn(280f, 640f).dp
+        (configuration.screenHeightDp * 0.80f).coerceIn(260f, 640f).dp
     }
+
+
 
     Column(
         modifier = modifier

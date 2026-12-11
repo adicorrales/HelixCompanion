@@ -4,12 +4,20 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import adco.helixsongview.R;
 import adco.helixsongview.interfaces.MainActivityInterface;
@@ -28,6 +36,8 @@ public abstract class BottomSheetCommon extends BottomSheetDialogFragment {
 
     protected boolean dark = true;
     private MainActivityInterface mainActivityInterface;
+    private final Handler systemBarHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingSystemBarHide;
     @SuppressWarnings("FieldCanBeLocal")
     private final String PREF_NAME="theme_choice", DARK="dark";
 
@@ -44,11 +54,32 @@ public abstract class BottomSheetCommon extends BottomSheetDialogFragment {
                 : R.style.MyManualBottomSheetTheme_Light;
 
         BottomSheetDialog dialog = new BottomSheetDialog(requireContext(), themeRes);
+        if (dialog.getWindow() != null) {
+            WindowCompat.setDecorFitsSystemWindows(dialog.getWindow(), false);
+        }
+        applySystemBarVisibility(dialog.getWindow());
 
         dialog.setOnShowListener(dialog1 -> {
             BottomSheetDialog d = (BottomSheetDialog) dialog1;
             if (d.getWindow() != null) {
+                // Keep the sheet glued to the bottom edge even when the content
+                // fills most of the window height.
+                d.getWindow().setGravity(Gravity.BOTTOM);
                 d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                WindowCompat.setDecorFitsSystemWindows(d.getWindow(), false);
+                applySystemBarVisibility(d.getWindow());
+                scheduleSystemBarHide(d.getWindow());
+
+                // Rotation can re-show the dialog window's own system bars.
+                // Re-apply the app's immersive state whenever the insets change.
+                ViewCompat.setOnApplyWindowInsetsListener(d.getWindow().getDecorView(),
+                        (v, insets) -> {
+                            if (insets.isVisible(WindowInsetsCompat.Type.systemBars())) {
+                                applySystemBarVisibility(d.getWindow());
+                                scheduleSystemBarHide(d.getWindow());
+                            }
+                            return insets;
+                        });
             }
             FrameLayout bottomSheet = d.findViewById(com.google.android.material.R.id.design_bottom_sheet);
 
@@ -83,6 +114,13 @@ public abstract class BottomSheetCommon extends BottomSheetDialogFragment {
                 behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
                 behavior.setDraggable(false);
                 behavior.setFitToContents(true);
+
+                float maxHeightFraction = getMaxHeightFraction();
+                if (maxHeightFraction > 0f) {
+                    int screenHeight = getResources().getDisplayMetrics().heightPixels;
+                    behavior.setMaxHeight((int) (screenHeight * maxHeightFraction));
+                }
+
                 ViewGroup.LayoutParams params = bottomSheet.getLayoutParams();
                 if (params != null) {
                     params.width = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -93,6 +131,51 @@ public abstract class BottomSheetCommon extends BottomSheetDialogFragment {
             }
         });
         return dialog;
+    }
+
+    /**
+     * Optional maximum height for the expanded sheet, as a fraction of the
+     * display height. Return a value <= 0 to keep the platform default.
+     */
+    protected float getMaxHeightFraction() {
+        return -1f;
+    }
+
+    /**
+     * The dialog has its own window. Always hide its system bars so a second
+     * navigation bar is never drawn over the sheet content.
+     */
+    private void applySystemBarVisibility(Window window) {
+        if (window == null) {
+            return;
+        }
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+
+        // Some Samsung/One UI builds ignore the compat hide until the legacy
+        // immersive flags are also set on the dialog window.
+        @SuppressWarnings("deprecation")
+        int uiOptions = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        window.getDecorView().setSystemUiVisibility(uiOptions);
+    }
+
+    private void scheduleSystemBarHide(Window window) {
+        if (window == null) {
+            return;
+        }
+        if (pendingSystemBarHide != null) {
+            systemBarHandler.removeCallbacks(pendingSystemBarHide);
+        }
+        pendingSystemBarHide = () -> applySystemBarVisibility(window);
+        systemBarHandler.postDelayed(pendingSystemBarHide, 300L);
     }
 
 }

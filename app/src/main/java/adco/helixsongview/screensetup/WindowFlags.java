@@ -455,6 +455,11 @@ public class WindowFlags {
         return immersiveMode;
     }
 
+    /** True when the navigation bar is currently being shown by the app. */
+    public boolean getShowNav() {
+        return showNav;
+    }
+
     public void setImmersiveMode(boolean immersiveMode) {
         this.immersiveMode = immersiveMode;
         mainActivityInterface.getPreferences().setMyPreferenceBoolean("immersiveMode", immersiveMode);
