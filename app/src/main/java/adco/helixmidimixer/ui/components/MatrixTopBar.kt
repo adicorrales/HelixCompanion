@@ -1,6 +1,7 @@
 package adco.helixmidimixer.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +46,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -75,6 +78,8 @@ fun MatrixTopBar(
     onOpenSongView: () -> Unit,
     onOpenBleDialog: () -> Unit,
     onOpenCcDialog: () -> Unit,
+    onSync: () -> Unit,
+    isSyncing: Boolean,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
@@ -179,6 +184,9 @@ fun MatrixTopBar(
                     onClick = onOpenBleDialog
                 )
 
+                // Sync: push the app state (Level / Pan of the 3 layers) to the Helix
+                SyncButton(onClick = onSync, isSyncing = isSyncing)
+
                 // Settings / CC Customization button
                 IconButton(
                     onClick = onOpenCcDialog,
@@ -259,6 +267,43 @@ private fun SongViewButton(onClick: () -> Unit) {
                 cap = StrokeCap.Round
             )
         }
+    }
+}
+
+@Composable
+private fun SyncButton(onClick: () -> Unit, isSyncing: Boolean) {
+    val infiniteTransition = rememberInfiniteTransition(label = "syncSpin")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "syncRotation"
+    )
+
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(HelixBadgeBg)
+            .border(
+                width = 1.dp,
+                color = if (isSyncing) HelixGreenPrimary else HelixCardBorder,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .size(36.dp)
+            .semantics { contentDescription = "Sincronizar Matrix con la Helix" }
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = null,
+            tint = HelixGreenPrimary,
+            modifier = Modifier
+                .size(20.dp)
+                .then(if (isSyncing) Modifier.rotate(rotation) else Modifier)
+        )
     }
 }
 
@@ -399,7 +444,9 @@ fun MatrixTopBarPreview() {
             bleConnectionState = BleConnectionState.Connected("WIDI Master", "00:11:22:33:44:55"),
             onOpenSongView = {},
             onOpenBleDialog = {},
-            onOpenCcDialog = {}
+            onOpenCcDialog = {},
+            onSync = {},
+            isSyncing = false
         )
     }
 }

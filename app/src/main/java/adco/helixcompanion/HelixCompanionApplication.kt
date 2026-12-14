@@ -5,6 +5,7 @@ import adco.helixcompanion.midi.BleMidiManager
 import adco.helixcompanion.midi.MidiSender
 import adco.helixcompanion.midi.TransportManager
 import adco.helixcompanion.midi.UsbMidiManager
+import adco.helixmidimixer.sync.MatrixAutoSync
 
 /**
  * Process-wide owner for the app's single MIDI sessions.
@@ -28,5 +29,8 @@ class HelixCompanionApplication : Application() {
         MidiSender.init(this)
         // Single source of truth for the transport (both transport bars use it).
         TransportManager.init(this)
+        // Push the stored Matrix state to the Helix on the first connection
+        // of this process, so the hardware mirrors the app from the start.
+        MatrixAutoSync.start(this, bleMidiManager, usbMidiManager)
     }
 }

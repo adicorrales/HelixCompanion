@@ -287,8 +287,8 @@ class QuickMatrixViewModel(
             return
         }
 
-        // Clear Solo (CC 94) is a global state change for the active output.
-        if (message.ccNumber == 94 && message.value >= 64) {
+        // Clear Solo is a global state change for the active output.
+        if (message.ccNumber == MidiCcMapping.CLEAR_SOLO_CC && message.value >= 64) {
             _solos.value = _solos.value.toMutableMap().apply {
                 for (index in 0..18) put("${group.name}_$index", false)
             }

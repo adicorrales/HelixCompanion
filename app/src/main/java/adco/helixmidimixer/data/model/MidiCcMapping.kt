@@ -28,6 +28,13 @@ data class MidiCcMapping(
     companion object {
         fun makeKey(group: OutputGroup, channelIndex: Int): String = "${group.name}_$channelIndex"
 
+        /**
+         * Clear Solo of a Matrix layer: any value >= 64 clears every enabled
+         * Solo of that layer. Fixed by the Helix, so it is not part of
+         * [ChannelCc] and it cannot be customized by the user.
+         */
+        const val CLEAR_SOLO_CC = 103
+
         fun defaultChannelCc(group: OutputGroup, channelIndex: Int): ChannelCc {
             val groupOffset = 0 // Identical across Ch 3 (OUTPUT_1_4), Ch 4 (XLR), and Ch 5 (PHONES) layers
             val idx = channelIndex.coerceIn(0, 18)

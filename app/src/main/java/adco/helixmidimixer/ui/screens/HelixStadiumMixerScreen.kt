@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,14 @@ fun HelixStadiumMixerScreen(
     val scannedDevices by viewModel.scannedDevices.collectAsStateWithLifecycle()
     val usbConnectionState by viewModel.usbConnectionState.collectAsStateWithLifecycle()
     val usbDevices by viewModel.usbDevices.collectAsStateWithLifecycle()
+    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+
+    // One shot feedback of the Sync sweep (elapsed time, transport errors).
+    LaunchedEffect(Unit) {
+        viewModel.syncMessages.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // One indicator for the whole app: USB is also a shared MIDI session, so the
     // toolbar must not claim there is no connection when only USB is active.
@@ -135,6 +144,8 @@ fun HelixStadiumMixerScreen(
                 },
                 onOpenBleDialog = { viewModel.refreshUsbDevices(); showBleDialog = true },
                 onOpenCcDialog = { showCcDialog = true },
+                onSync = { viewModel.syncToHelix() },
+                isSyncing = isSyncing,
                 modifier = Modifier.padding(start = marginToolbarLeftDp, end = marginToolbarRightDp)
             )
         },

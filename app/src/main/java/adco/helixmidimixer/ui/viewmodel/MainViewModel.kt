@@ -10,6 +10,7 @@ import adco.helixmidimixer.data.model.OutputGroup
 import adco.helixmidimixer.data.model.SongPlayMode
 import adco.helixmidimixer.data.repository.DataStoreRepository
 import adco.helixmidimixer.data.repository.MixerWindowSettings
+import adco.helixmidimixer.sync.MatrixSync
 import adco.helixcompanion.midi.BleConnectionState
 import adco.helixcompanion.midi.BleDeviceInfo
 import adco.helixcompanion.midi.BleMidiManager
@@ -20,9 +21,12 @@ import adco.helixcompanion.midi.UsbMidiDeviceInfo
 import adco.helixcompanion.midi.UsbMidiManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -266,14 +270,8 @@ class MainViewModel(
         }
     }
 
-    fun getActiveMatrixMidiChannel(group: OutputGroup = _selectedGroup.value): Int {
-        val defaultCh = when (group) {
-            OutputGroup.OUTPUT_1_4 -> 3
-            OutputGroup.XLR -> 4
-            OutputGroup.PHONES -> 5
-        }
-        return matrixMidiChannels.value[group] ?: defaultCh
-    }
+    fun getActiveMatrixMidiChannel(group: OutputGroup = _selectedGroup.value): Int =
+        MatrixSync.midiChannelFor(group, matrixMidiChannels.value)
 
     fun selectOutputGroup(group: OutputGroup) {
         _selectedGroup.value = group
@@ -432,10 +430,10 @@ class MainViewModel(
                 repository.saveSoloState(group, chIdx, false)
             }
         }
-        // Send Clear Solo CC (CC 94, value 127 >= 64)
+        // Send Clear Solo CC (any value >= 64 clears the whole layer)
         val midiCh = getActiveMatrixMidiChannel(group)
-        markCcSent(midiCh, 94, 127)
-        MidiSender.sendCc(channel = midiCh, ccNumber = 94, value = 127)
+        markCcSent(midiCh, MidiCcMapping.CLEAR_SOLO_CC, 127)
+        MidiSender.sendCc(channel = midiCh, ccNumber = MidiCcMapping.CLEAR_SOLO_CC, value = 127)
     }
 
     fun updateHomeRoute(route: HomeRoute) {
@@ -511,6 +509,47 @@ class MainViewModel(
     fun saveMatrixMidiChannel(group: OutputGroup, channel: Int) {
         viewModelScope.launch {
             repository.saveMatrixMidiChannel(group, channel)
+        }
+    }
+
+    // --- Sync: the app is the source of truth, the Helix must reflect it ----
+
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
+    /** One shot feedback for the Sync button (elapsed time, transport errors). */
+    private val _syncMessages = MutableSharedFlow<String>(extraBufferCapacity = 2)
+    val syncMessages: SharedFlow<String> = _syncMessages.asSharedFlow()
+
+    /**
+     * Manual entry point of [MatrixSync.sweep]: pushes the state the mixer is
+     * showing (fresh, in-memory) to the Helix. [MatrixSync] documents why
+     * Mute and Solo are not part of the sweep.
+     */
+    fun syncToHelix() {
+        if (_isSyncing.value) return
+        if (!bleMidiManager.isConnected() && !usbMidiManager.isConnected()) {
+            _syncMessages.tryEmit("Sync: no hay MIDI conectado")
+            return
+        }
+
+        _isSyncing.value = true
+        // Fast, short and single threaded: the sweep only writes to the MIDI
+        // gateway, so it can stay on the main dispatcher without touching any
+        // state that is owned by the UI.
+        viewModelScope.launch {
+            try {
+                val result = MatrixSync.sweep(
+                    mapping = midiCcMapping.value,
+                    volumes = _volumes.value,
+                    pans = _pans.value,
+                    midiChannelFor = { group -> getActiveMatrixMidiChannel(group) },
+                    onSent = { channel, ccNumber, value -> markCcSent(channel, ccNumber, value) }
+                )
+                _syncMessages.tryEmit(MatrixSync.summary(result))
+            } finally {
+                _isSyncing.value = false
+            }
         }
     }
 
@@ -606,8 +645,8 @@ class MainViewModel(
             getActiveMatrixMidiChannel(candidate) - 1 == channel
         } ?: _selectedGroup.value
 
-        // Handle Clear Solo CC (CC 94)
-        if (ccNumber == 94 && value >= 64) {
+        // Handle Clear Solo CC (globally clears the solos of this layer)
+        if (ccNumber == MidiCcMapping.CLEAR_SOLO_CC && value >= 64) {
             viewModelScope.launch {
                 for (chIdx in 0..18) {
                     repository.saveSoloState(group, chIdx, false)
