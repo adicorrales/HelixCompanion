@@ -358,7 +358,9 @@ dependencies {
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.ui:ui-graphics'
     implementation 'androidx.compose.ui:ui-tooling-preview'
-    debugImplementation 'androidx.compose.ui:ui-tooling'
+    // Keep tooling in every variant so Compose Preview renders even when the
+    // release build variant is selected in Android Studio.
+    implementation 'androidx.compose.ui:ui-tooling'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.activity:activity-compose:1.13.0'

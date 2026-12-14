@@ -1,6 +1,5 @@
 package adco.helixsongview.matrix
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,15 +32,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import adco.helixsongview.R
 import adco.helixmidimixer.data.model.ChannelState
+import adco.helixmidimixer.data.model.MidiCcMapping
 import adco.helixmidimixer.data.model.OutputGroup
+import adco.helixmidimixer.data.repository.QuickMatrixSettings
 import adco.helixmidimixer.ui.components.ChannelStrip
 import adco.helixmidimixer.ui.dialogs.EditChannelNameDialog
 import adco.helixmidimixer.ui.theme.HelixBackground
@@ -50,6 +51,7 @@ import adco.helixmidimixer.ui.theme.HelixCardBorder
 import adco.helixmidimixer.ui.theme.HelixGreenBorder
 import adco.helixmidimixer.ui.theme.HelixGreenHeader
 import adco.helixmidimixer.ui.theme.HelixGreenPrimary
+import adco.helixmidimixer.ui.theme.HelixMidiMixerTheme
 import adco.helixmidimixer.ui.theme.HelixTextPrimary
 import adco.helixmidimixer.ui.theme.HelixTextSecondary
 
@@ -62,32 +64,51 @@ fun QuickMatrixContent(
     val channelStates by viewModel.channelStates.collectAsStateWithLifecycle()
     val midiCcMapping by viewModel.midiCcMapping.collectAsStateWithLifecycle()
 
+    QuickMatrixContent(
+        settings = settings,
+        channelStates = channelStates,
+        midiCcMapping = midiCcMapping,
+        onSelectGroup = viewModel::selectGroup,
+        onVolumeChanged = { channelIndex, value ->
+            viewModel.updateVolume(channelIndex, value)
+        },
+        onMuteToggled = { channelIndex, muted ->
+            viewModel.toggleMute(channelIndex, muted)
+        },
+        onSoloToggled = { channelIndex, soloed ->
+            viewModel.toggleSolo(channelIndex, soloed)
+        },
+        onRenameChannel = { channelIndex, newName ->
+            viewModel.renameChannel(channelIndex, newName)
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+internal fun QuickMatrixContent(
+    settings: QuickMatrixSettings,
+    channelStates: List<ChannelState>,
+    midiCcMapping: MidiCcMapping,
+    onSelectGroup: (OutputGroup) -> Unit,
+    onVolumeChanged: (Int, Int) -> Unit,
+    onMuteToggled: (Int, Boolean) -> Unit,
+    onSoloToggled: (Int, Boolean) -> Unit,
+    onRenameChannel: (Int, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var renameTarget by remember { mutableStateOf<ChannelState?>(null) }
-
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    // A fixed content height keeps the sheet bottom-anchored. Using
-    // fillMaxHeight made the sheet measure the full parent on some re-opens,
-    // which pushed it back to the top edge.
-    val contentHeight = if (isLandscape) {
-        (configuration.screenHeightDp * 0.73f).coerceIn(230f, 560f).dp
-    } else {
-        (configuration.screenHeightDp * 0.80f).coerceIn(260f, 640f).dp
-    }
-
-
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(contentHeight)
+            .fillMaxHeight()
             .background(HelixBackground)
             .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         QuickOutputSelector(
             selectedGroup = settings.group,
-            onSelect = viewModel::selectGroup
+            onSelect = onSelectGroup
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -129,14 +150,14 @@ fun QuickMatrixContent(
                             muteCc = channelCc.muteCc,
                             soloCc = channelCc.soloCc,
                             onVolumeChanged = { newValue ->
-                                viewModel.updateVolume(channelState.channelIndex, newValue)
+                                onVolumeChanged(channelState.channelIndex, newValue)
                             },
                             onPanChanged = {},
                             onMuteToggled = { muted ->
-                                viewModel.toggleMute(channelState.channelIndex, muted)
+                                onMuteToggled(channelState.channelIndex, muted)
                             },
                             onSoloToggled = { soloed ->
-                                viewModel.toggleSolo(channelState.channelIndex, soloed)
+                                onSoloToggled(channelState.channelIndex, soloed)
                             },
                             onHomeRouteChanged = {},
                             onOpenPanDialog = {},
@@ -163,7 +184,7 @@ fun QuickMatrixContent(
             label = stringResource(R.string.quick_matrix_rename_hint, target.headerTag),
             currentName = target.effectiveName,
             onSaveName = { newName ->
-                viewModel.renameChannel(target.channelIndex, newName)
+                onRenameChannel(target.channelIndex, newName)
                 renameTarget = null
             },
             onDismiss = { renameTarget = null }
@@ -226,5 +247,49 @@ internal fun QuickOutputSelector(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 420, heightDp = 640)
+@Composable
+fun QuickMatrixContentPreview() {
+    HelixMidiMixerTheme {
+        QuickMatrixContent(
+            settings = QuickMatrixSettings(
+                group = OutputGroup.OUTPUT_1_4,
+                channelIndices = listOf(0, 5, 16, 17)
+            ),
+            channelStates = listOf(
+                ChannelState(
+                    group = OutputGroup.OUTPUT_1_4,
+                    channelIndex = 0,
+                    volume = 108
+                ),
+                ChannelState(
+                    group = OutputGroup.OUTPUT_1_4,
+                    channelIndex = 5,
+                    volume = 96,
+                    isMuted = true
+                ),
+                ChannelState(
+                    group = OutputGroup.OUTPUT_1_4,
+                    channelIndex = 16,
+                    customName = "USB In 1/2",
+                    volume = 74
+                ),
+                ChannelState(
+                    group = OutputGroup.OUTPUT_1_4,
+                    channelIndex = 17,
+                    volume = 52,
+                    isSoloed = true
+                )
+            ),
+            midiCcMapping = MidiCcMapping(),
+            onSelectGroup = {},
+            onVolumeChanged = { _, _ -> },
+            onMuteToggled = { _, _ -> },
+            onSoloToggled = { _, _ -> },
+            onRenameChannel = { _, _ -> }
+        )
     }
 }

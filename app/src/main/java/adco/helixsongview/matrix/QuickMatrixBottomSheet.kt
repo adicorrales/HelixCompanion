@@ -28,7 +28,8 @@ class QuickMatrixBottomSheet : BottomSheetCommon() {
 
     // Let the sheet fill most of the screen and let the Compose content fill
     // the remaining height, so the fader never overflows the visible area.
-    override fun getMaxHeightFraction(): Float = 0.88f
+    override fun getMaxHeightFraction(): Float = 0.80f
+    override fun getWidthFraction(): Float = 0.60f
 
     override fun onCreateView(
         inflater: LayoutInflater,

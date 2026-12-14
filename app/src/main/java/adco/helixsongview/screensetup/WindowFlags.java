@@ -69,7 +69,7 @@ public class WindowFlags {
     private int[] totalMargins = new int[4];
     private boolean immersiveMode, ignoreCutouts, navBarKeepSpace,
             showStatus, showStatusInCutout, showNav, currentTopHasCutout, ignoreRoundedCorners,
-            gestureNavigation;
+            gestureNavigation, forceHideSystemBars;
     private final int typeStatusBars = WindowInsetsCompat.Type.statusBars(),
             typeNavBars = WindowInsetsCompat.Type.navigationBars(),
             typeIme = WindowInsetsCompat.Type.ime(),
@@ -238,6 +238,16 @@ public class WindowFlags {
     // Decide on what should be hidden from the statusBar and the navBar
     // This is called on first run or on an orientation change
     public void hideOrShowSystemBars() {
+        if (forceHideSystemBars) {
+            showNav = false;
+            showStatus = false;
+            showStatusInCutout = false;
+            windowInsetsControllerCompat.hide(typeSystemBars);
+            windowInsetsControllerCompat.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            return;
+        }
+
         // The navBar is always visible if not in immersive mode, or if navBarKeepSpace
         showNav = !immersiveMode || navBarKeepSpace;
 
@@ -458,6 +468,18 @@ public class WindowFlags {
     /** True when the navigation bar is currently being shown by the app. */
     public boolean getShowNav() {
         return showNav;
+    }
+
+    /**
+     * While a popup/sheet is open, force the Activity to stay immersive even
+     * if a rotation triggers hideOrShowSystemBars() again.
+     */
+    public void setForceHideSystemBars(boolean forceHideSystemBars) {
+        this.forceHideSystemBars = forceHideSystemBars;
+    }
+
+    public boolean getForceHideSystemBars() {
+        return forceHideSystemBars;
     }
 
     public void setImmersiveMode(boolean immersiveMode) {
